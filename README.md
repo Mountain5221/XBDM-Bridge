@@ -1,34 +1,63 @@
 # XBDM Bridge
 
-Record authorized Xbox 360 debug traffic on Windows and inspect it offline. The desktop app forwards traffic unchanged between a local tool and a selected console. The command line works with saved recordings.
+Record the traffic between an Xbox 360 tool and a console, then inspect each request and reply offline. The Windows desktop app forwards bytes unchanged and saves both directions locally. The command line lets you explore saved recordings.
 
-**Maintenance mode.** Current work focuses on bug fixes, compatibility and runtime servicing. No new features are planned.
+**Windows 10 or 11 (x64)** · [Try the practice recording](#try-it-without-a-console) · [Build from source](#build-from-source) · [MIT license](LICENSE)
 
-AI tools helped with implementation, testing and documentation.
+![Capture timeline with a local client connected, 18 recorded events, zero gaps and a selected response in hex and ASCII](docs/images/capture.jpg)
 
-## Get started
+*Live capture with a loopback mock. Select an event to see the bytes the bridge received.*
 
-From a Windows x64 release folder, open `XbdmBridge.App.exe`. Open **Help** and choose a practice recording to explore the interface without connecting to hardware. For live use, read the [capture guide](docs/GETTING_STARTED.md) and [recording privacy guide](docs/PRIVACY.md) first.
+## Try it without a console
 
-Only use targets you are authorized to access. Forwarded commands can change the console. Recordings may contain secrets and complete files. Keep them out of public issues.
+1. Open `XbdmBridge.App.exe` from the [extracted Windows folder](docs/RELEASE_README.md), or [build from source](#build-from-source).
+2. Choose **Help → Open practice recording**. The app opens a synthetic session without starting a listener.
+3. Open **Transactions** and select `dbgname`. The reply shows the fictional console name `PRACTICE-XBOX`. Choose **Show request event** to find the original bytes.
+
+![Practice recording with six transactions and the dbgname reply shown in the Details pane](docs/images/transactions.jpg)
+
+## Record a session
+
+**Only connect to a target you have permission to use.** Forwarded commands can change the console. Recordings can contain keys, memory contents and entire files. Read the [privacy guide](docs/PRIVACY.md) before capturing or sharing anything.
+
+1. In **Capture**, enter the console's private IPv4 address and port. Choose **Start capture**.
+2. Point your tool at the **Local listener** address shown in the app. The default is `127.0.0.1:730`.
+3. Choose **Begin investigation** after entering a name, perform one action in your tool, then choose **Finish investigation**.
+4. Choose **Stop & review**. Check for gaps, inspect the replies and use **Saved files** to review any retained transfers.
+
+See the [capture guide](docs/GETTING_STARTED.md) for storage options, notes and CLI examples.
+
+## How it works
+
+```text
+Local tool  <── TCP loopback ──>  XBDM Bridge  <── TCP ──>  Authorized console
+                                      │
+                                Local journal
+                                      │
+                            Desktop or CLI review
+```
+
+The relay forwards traffic even when the command is unknown. Offline analysis pairs requests with replies where it can identify message boundaries. If decoding stops, you can still inspect the raw events. A recorded send alone cannot confirm what changed on the console.
+
+[Architecture](docs/ARCHITECTURE.md) · [Transport and recording](docs/TRANSPORT.md) · [Command reference evidence](docs/PROTOCOL_EVIDENCE.md)
 
 ## Build from source
 
-On Windows with Git, PowerShell 7 and the .NET 10 SDK, run these commands from the repository root.
+Install Git, PowerShell 7 and the .NET 10 SDK on Windows. From the repository root, validate the solution and start the desktop app.
 
 ```powershell
 pwsh -NoProfile -File ./scripts/validate.ps1
 dotnet run --project src/XbdmBridge.App -c Release --no-build
 ```
 
-For the offline CLI, run `dotnet run --project src/XbdmBridge.Cli -c Release --no-build -- --help`.
+For offline CLI help, run `dotnet run --project src/XbdmBridge.Cli -c Release --no-build -- --help`. See [Development](docs/DEVELOPMENT.md) for testing and self-contained packaging.
 
-## Guides
+## Project status
 
-- [Using the downloaded build](docs/RELEASE_README.md) and [recording a session](docs/GETTING_STARTED.md)
-- [Transport and recording behavior](docs/TRANSPORT.md) and [command reference evidence](docs/PROTOCOL_EVIDENCE.md)
-- [Architecture](docs/ARCHITECTURE.md) and [development and packaging](docs/DEVELOPMENT.md)
+XBDM Bridge is in maintenance mode. Work focuses on bug fixes, compatibility and runtime updates. No new features are planned.
 
-Use GitHub Issues for bugs and documentation corrections. Read [Contributing](CONTRIBUTING.md) before proposing changes and [Security](SECURITY.md) for sensitive reports.
+Use GitHub Issues for bugs and documentation corrections. See [Contributing](CONTRIBUTING.md) for the review process and [Security](SECURITY.md) for sensitive reports. Keep recordings and unredacted logs out of public reports.
 
-Licensed under the [MIT License](LICENSE).
+XBDM Bridge is an independent project. Microsoft does not sponsor or endorse it. Xbox and Xbox 360 are trademarks of Microsoft Corporation.
+
+AI tools helped with implementation, testing and documentation.
