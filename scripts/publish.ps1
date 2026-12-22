@@ -17,6 +17,53 @@ function Invoke-Checked {
     }
 }
 
+function Copy-RuntimeNotices {
+    param([string]$Folder)
+    # Review this floor against the current .NET servicing release before shipping.
+    $minimum = [version]'10.0.16'
+    $packs = @{
+        'Microsoft.NETCore.App' = @('LICENSE.TXT', 'THIRD-PARTY-NOTICES.TXT')
+        'Microsoft.WindowsDesktop.App' = @('LICENSE')
+    }
+    $selected = $null
+    foreach ($project in 'XbdmBridge.App', 'XbdmBridge.Cli') {
+        $config = Get-Content -Raw -LiteralPath (Join-Path $Folder "$project.runtimeconfig.json") | ConvertFrom-Json
+        $frameworks = @($config.runtimeOptions.includedFrameworks)
+        $expected = @('Microsoft.NETCore.App')
+        if ($project -eq 'XbdmBridge.App') { $expected += 'Microsoft.WindowsDesktop.App' }
+        if (Compare-Object $expected @($frameworks.name)) { throw "Unexpected bundled frameworks for $project." }
+        foreach ($framework in $frameworks) {
+            $v = $framework.version
+            if ($v -notmatch '^10\.0\.\d+$' -or [version]$v -lt $minimum) {
+                throw "$project bundles $($framework.name) $v. Use a serviced .NET 10 SDK targeting at least $minimum."
+            }
+            if ($selected -and $selected -ne $v) { throw "Mixed runtime versions $selected and $v in shared output." }
+            $selected = $v
+            Write-Host "$project bundles $($framework.name) $v"
+        }
+    }
+
+    # Follow NuGet's restore locations, including custom package caches.
+    $assets = Get-Content -Raw -LiteralPath 'src/XbdmBridge.App/obj/project.assets.json' | ConvertFrom-Json -AsHashtable
+    foreach ($name in $packs.Keys) {
+        $id = "$name.Runtime.$runtime".ToLowerInvariant()
+        $pack = $assets.packageFolders.Keys | ForEach-Object { Join-Path $_ $id $selected } |
+            Where-Object { Test-Path -LiteralPath $_ -PathType Container } | Select-Object -First 1
+        if (!$pack) { throw "Cannot find restored pack $id $selected." }
+        $dest = Join-Path $Folder 'licenses' $name
+        [IO.Directory]::CreateDirectory($dest) | Out-Null
+        $files = @($packs[$name])
+        if ($files -notcontains 'THIRD-PARTY-NOTICES.TXT' -and (Test-Path -LiteralPath (Join-Path $pack 'THIRD-PARTY-NOTICES.TXT'))) {
+            $files += 'THIRD-PARTY-NOTICES.TXT'
+        }
+        foreach ($file in $files) {
+            $source = Join-Path $pack $file
+            if (!(Get-Item -LiteralPath $source).Length) { throw "Empty $file in $id $selected." }
+            Copy-Item -LiteralPath $source -Destination $dest
+        }
+    }
+}
+
 # Fails when a Markdown file in the folder links to a relative file that is not in the folder.
 # Web links (scheme:) and same-page anchors (#) are not checked.
 function Test-PackageLinks {
@@ -52,6 +99,7 @@ try {
         '-p:DebugType=None', '-p:DebugSymbols=false', '-p:CopyOutputSymbolsToPublishDirectory=false', '-o', $Output)
     Invoke-Checked dotnet (@('publish', 'src/XbdmBridge.App/XbdmBridge.App.csproj') + $common)
     Invoke-Checked dotnet (@('publish', 'src/XbdmBridge.Cli/XbdmBridge.Cli.csproj') + $common)
+    Copy-RuntimeNotices $Output
     Copy-Item -LiteralPath (Join-Path $repository 'LICENSE') -Destination (Join-Path $Output 'LICENSE.txt')
     # Release documentation: a README for downloaded copies plus the user guides, flat beside the programs.
     Copy-Item -LiteralPath (Join-Path $repository 'docs/RELEASE_README.md') -Destination (Join-Path $Output 'README.md')
