@@ -19,6 +19,12 @@ On Windows, run the desktop app with `dotnet run --project src/XbdmBridge.App -c
 
 ## Publishing
 
+Use a serviced .NET 10 SDK for distribution. SDK 10.0.405 targets runtime 10.0.16. Check `dotnet --version` in the checkout before publishing. Updating the shared runtime alone does not refresh self-contained builds.
+
+Before each release, check the [current .NET 10 servicing release](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) and review the minimum in `Copy-RuntimeNotices` in `scripts/publish.ps1`. The script reads both published runtime configurations and rejects mismatched versions or versions below 10.0.16. This is an offline minimum check. It does not discover future patches.
+
+The package includes the matching runtime pack licenses under `licenses/`, including the Core runtime third-party notices. Publication stops before ZIP creation if required files are missing or empty. Use a fresh output folder when retrying.
+
 `pwsh -NoProfile -File ./scripts/publish.ps1` publishes the desktop app and CLI as one self-contained Windows x64 folder at `artifacts/publish/XbdmBridge-<version>-win-x64`, with `LICENSE.txt` and the release documentation: [RELEASE_README.md](RELEASE_README.md) copied as `README.md`, plus `GETTING_STARTED.md`, `TRANSPORT.md` and `PRIVACY.md`. Public packages omit debug symbols. The release README is written for downloaded copies; keep it in step with the app. The script fails if any of these files links to a relative file that is not in the published folder. Add `-Zip` for a zip beside it, or `-Output <folder>` for another location. The folder runs without an installed .NET runtime: start `XbdmBridge.App.exe`, or run `XbdmBridge.Cli.exe --help`. The script runs no tests (run `validate.ps1` first), refuses to overwrite earlier output, and creates no tag or release. The version comes from `Directory.Build.props`.
 
 Default storage follows the normal rules: inside this checkout the published app uses the checkout folder, and copied anywhere else it uses `%LOCALAPPDATA%\XbdmBridge`. To keep using recordings from the checkout, choose **Settings → Custom local folder** and select the checkout, or move the files.

@@ -30,7 +30,7 @@ body:
     id: actual
     attributes:
       label: Actual behavior
-      description: Describe what happened and include only sanitized error text.
+      description: Describe what happened. Include only a short error excerpt with paths, addresses and private data removed. Omit log files and screenshots of error dialogs.
     validations:
       required: true
   - type: checkboxes

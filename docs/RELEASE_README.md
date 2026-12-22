@@ -11,7 +11,8 @@ This file is for the downloaded Windows folder. Building from source is covered 
 - [GETTING_STARTED.md](GETTING_STARTED.md): the full user guide.
 - [TRANSPORT.md](TRANSPORT.md): how forwarding and recording behave.
 - [PRIVACY.md](PRIVACY.md) explains local data, exports and cleanup.
-- `LICENSE.txt`: the MIT License.
+- `LICENSE.txt` contains the XBDM Bridge MIT license.
+- `licenses/` contains the bundled .NET runtime licenses and notices.
 
 Everything else in the folder is needed by the two programs. Keep the folder together.
 
@@ -61,4 +62,4 @@ cd C:\Tools\XbdmBridge
 
 ## License
 
-XBDM Bridge is released under the MIT License; see `LICENSE.txt`.
+XBDM Bridge is released under the MIT License. See `LICENSE.txt` for the project license and the folders under `licenses` for the separate .NET and Windows Desktop runtime terms and third-party notices.

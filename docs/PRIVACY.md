@@ -18,6 +18,12 @@ The journal stores both directions of traffic, including opaque bytes. It may co
 
 The default research root is the checkout when running from source, otherwise `%LOCALAPPDATA%\XbdmBridge`. Settings can select portable or custom storage for the next launch. Switching folders leaves existing files in place.
 
+## Error reports
+
+Unexpected errors can create local text files in `%LOCALAPPDATA%\XbdmBridge\error-logs`. Each record includes the UTC time, application version, error source, thread information and exception details. Messages and stack traces may reveal addresses, file paths or private data from the operation that failed. The app limits each record to 64 KiB and tries to keep only the newest 20 records.
+
+Before reporting a bug, review the error text and share only a short, redacted excerpt. Avoid attaching the log or a screenshot of the error dialog.
+
 ## Export and cleanup
 
 Stopping capture can save copies of transferred files automatically. Treat those files as untrusted and never run them. An export creates another copy at the destination you select. CLI output, terminal logs and screenshots can also reveal sensitive information.
