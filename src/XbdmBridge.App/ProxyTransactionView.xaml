@@ -1,0 +1,60 @@
+<UserControl x:Class="XbdmBridge.App.ProxyTransactionView"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:local="clr-namespace:XbdmBridge.App"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+
+ Background="{StaticResource ShellBackground}" Foreground="{StaticResource ShellText}" FontFamily="{StaticResource BodyFont}" FontSize="{StaticResource BodySize}">
+ <Grid Margin="0,4,0,0">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="2*" MinHeight="72"/><RowDefinition x:Name="InspectorSplitterRow" Height="8"/><RowDefinition x:Name="InspectorDetailRow" Height="*" MinHeight="65"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <StackPanel Margin="0,0,0,8">
+   <TextBlock Text="Previews may contain console keys or memory. Don't share without reviewing." Foreground="{StaticResource Muted}" Margin="0,0,0,6"
+              ToolTip="Previews can contain console identifiers, keys, or memory."/>
+   <Grid>
+    <Grid.ColumnDefinitions>
+     <ColumnDefinition Width="Auto"/>
+     <ColumnDefinition Width="115"/>
+     <ColumnDefinition Width="Auto"/>
+     <ColumnDefinition Width="*"/>
+    </Grid.ColumnDefinitions>
+    <Label Content="Command" Target="{Binding ElementName=CommandFilter}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Padding="0,0,6,0"/>
+    <TextBox Grid.Column="1" x:Name="CommandFilter" MaxLength="64"/>
+    <Label Grid.Column="2" Content="Marker" Target="{Binding ElementName=MarkerFilter}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Padding="12,0,6,0"/>
+    <TextBox Grid.Column="3" x:Name="MarkerFilter" MaxLength="1024"
+             ToolTip="Search marker text or an event number such as #42."/>
+   </Grid>
+   <WrapPanel Margin="0,6,0,0">
+    <Button x:Name="ApplyButton" Style="{StaticResource CompactButton}" Content="Apply filters" Click="Apply" Margin="0,0,6,0"/>
+    <Button x:Name="ClearButton" Style="{StaticResource CompactButton}" Content="Clear filters" Click="Clear" Margin="0,0,6,0"/>
+    <Button x:Name="CancelButton" Style="{StaticResource WorkCancelButton}" Content="Cancel" Click="Cancel" IsEnabled="False" Margin="0,0,6,0"/>
+    <Button x:Name="CoverageButton" Style="{StaticResource CompactButton}" Content="Export command coverage…" Click="ExportCoverage"
+            IsEnabled="False" Visibility="Collapsed" ToolTipService.ShowOnDisabled="True"
+            ToolTip="Export command counts only, with no file contents or arguments."/>
+   </WrapPanel>
+  </StackPanel>
+  <DataGrid Grid.Row="1" x:Name="Results" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+            EnableRowVirtualization="True" VirtualizingPanel.VirtualizationMode="Recycling" CanUserSortColumns="False" SelectionChanged="Selected" Style="{StaticResource ResearchGrid}">
+   <DataGrid.Columns>
+    <DataGridTextColumn Header="Request event" Binding="{Binding RequestSequence}" Width="125"/>
+    <DataGridTextColumn Header="Marker" Binding="{Binding Marker}" Width="*"/>
+    <DataGridTextColumn Header="Command" Binding="{Binding Command}" Width="130"/>
+    <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="65"/>
+    <DataGridTextColumn Header="Outcome" Binding="{Binding Outcome, Converter={x:Static local:PlainOutcome.Instance}}" Width="185"/>
+    <DataGridTextColumn Header="Size (bytes)" Binding="{Binding ResponseBytes}" Width="100"/>
+    <DataGridTextColumn Header="Duration (ms)" Binding="{Binding DurationMs, StringFormat=F3}" Width="125"/>
+   </DataGrid.Columns>
+  </DataGrid>
+  <WrapPanel Grid.Row="4" Style="{StaticResource EvidenceFooter}">
+   <TextBlock x:Name="PageLabel" VerticalAlignment="Center" Margin="0,0,12,6"/>
+   <Button Style="{StaticResource CompactButton}" x:Name="PreviousButton" Content="Previous" Click="Previous" IsEnabled="False" Margin="0,0,6,6"/>
+   <Button Style="{StaticResource CompactButton}" x:Name="NextButton" Content="Next" Click="Next" IsEnabled="False" Margin="0,0,8,6"/>
+   <Button Style="{StaticResource CompactButton}" x:Name="SourceButton" Content="View source events" Click="OpenSource" IsEnabled="False" Margin="0,0,6,6"/>
+   <Button Style="{StaticResource CompactButton}" x:Name="KnowledgeButton" Content="Command knowledge" Click="OpenKnowledge" IsEnabled="False" Margin="0,0,6,6"/>
+   <Button x:Name="InspectorToggle" Content="Hide details" Style="{StaticResource CompactButton}" Margin="0,0,6,6"/>
+  </WrapPanel>
+  <GridSplitter x:Name="InspectorSplitter" Grid.Row="2" Height="{StaticResource SplitterSize}" HorizontalAlignment="Stretch"
+                VerticalAlignment="Center" ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" ShowsPreview="True"
+                AutomationProperties.Name="Resize transaction inspector" />
+  <TextBox Grid.Row="3" x:Name="Detail" AutomationProperties.Name="Selected evidence details" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True"
+           VerticalScrollBarVisibility="Auto" Style="{StaticResource TechnicalTextBox}"/>
+  <TextBlock Grid.Row="5" x:Name="Feedback" TextWrapping="Wrap" Margin="0,8,0,0"/>
+ </Grid>
+</UserControl>

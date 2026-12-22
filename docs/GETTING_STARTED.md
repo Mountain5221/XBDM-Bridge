@@ -1,0 +1,53 @@
+# Getting started with XBDM Bridge
+
+## Practice with a saved recording
+
+Open **Help → Open practice recording**. This saves and opens a small made-up recording without starting a capture. In **Activity & investigations**, select **Read console information** and choose **View source events**. Compare the four requests in that investigation with the startup and goodbye around it. Look at `getmem` and its `01020304` reply, then at `practice_unknown`, which got an error reply. The bytes are made up for learning.
+
+## Record a session
+
+In **Capture**, enter your console's IPv4 address and port, or a loopback mock for testing. **Start capture** connects only to the address shown. Setup problems appear beside the console or listener fields. When the app shows **Waiting for Xbox tool**, connect your tool to the **Local listener** address on `127.0.0.1`. The local port defaults to 730; use 0 to pick a free port, then copy the address after starting. **Local client connected** means your tool is connected to the app. A connected tool can change the real console.
+
+Wait a few seconds after your tool connects. Enter an investigation name, choose **Begin investigation**, do one action in your tool, and choose **Finish investigation**. **Stop & review** stops the capture and opens the recording in **Recordings → Activity & investigations**, at the latest investigation, or at **Whole recording** when there are none. Before review, the app saves copies of any file transfers; choose **Stop saving files** to skip that. Background traffic can overlap your action, so check the console itself to confirm a change.
+
+## Find and open recordings
+
+Search **Recordings** by name, source or UTC date, and filter by source; the filter lists only sources present, with counts, and its tooltips explain each. Click a column header to sort. The list shows the start time from standard recording filenames, or the file's modified time for other files (the time tooltip says which). Select a row to see its source, time, size and file details; open it with **Open selected**, double-click, Enter or the right-click menu. **Open file…** lets you browse or type a full path. **Delete…** (or the Delete key) moves the selected recording to the Recycle Bin after confirmation; notes and saved file copies are kept. Source and time in the list are read from the filename; open a recording to see its first event time and any gaps or storage errors.
+
+Every recording has the same sections: **Overview**, **Activity & investigations**, **Transactions**, **Raw events** and **File requests**. Sections that don't apply stay visible but disabled, with an explanation. Opening a proxy recording analyzes its commands in the background to fill the overview; **Cancel** beside the status line stops it. File requests are available for proxy recordings, not portable archives. If a recording has gaps, a storage error or wasn't stopped normally, use **View raw events** to see everything that was saved. For portable archives from a real console, **Analyze traffic…** opens the command analysis; **← Portable archive** returns to the archive.
+
+Activity shows event counts, outcome counts and the requested operations for the selected investigation. Counts come from the recording; they don't confirm the console changed. Expand **Plain-text report (select and copy)** for the full report. Use **View source events** from Activity or a selected transaction, or **Show request event** from a portable archive transaction. The back link above Raw events returns to your previous selection and filters.
+
+In Transactions and Raw events, resize the details pane with the splitter or use **Hide details / Show details**. Portable archive notes are under **Local notes** in the details pane; select an event first. Unsaved notes are marked on the tab until you save or discard them. Select a transaction and choose **Command knowledge** to see its reference entry beside the recording. The pane says whether the request matches a reviewed exact pattern, a verb reference, or an unreviewed command. Search by command, purpose or evidence ID, or use **Browse all** to see the full catalog. **Return to selected request** goes back to the entry for your request. The **Reference** tab has the same catalog with a full-height list; **Clear search** shows all entries again.
+
+## Recordings, archives and saved files
+
+- **Proxy recordings.** **Raw events** shows every recorded event. **Transactions** lists the requests and replies and offers **Export command coverage…** for command counts. If part of a connection can't be read, open **Connections that couldn't be read** to jump to the raw event where reading stopped. The list shows the first 100 and the total count. Raw events stays available for the whole recording. Older simulator recordings still show their overview, activity, raw events and file requests.
+- **Portable JSON archives.** Use **Raw events**, **Transactions** and **Activity & investigations**. Notes and **Export copy** work on archives. Archives from a real console also offer **Analyze traffic…**. In **Recordings**, **Save as portable archive…** saves the last stopped recording as an archive, if it is small enough.
+- **File requests and saved copies.** In a proxy recording, **File requests** lists uploads, downloads, renames, deletes and their replies. Its search covers only the rows on the current page. Select a request and choose **View in Saved files** to see its saved copy. For an upload or download, Saved files selects the matching transfer when a copy exists. **Back to file requests** returns to the same page and selection. You can also open **Saved files** directly and choose a recording with saved copies. Select a transfer, then a copy, to see its size and SHA-256 or to export it. Stopping a capture saves copies automatically, within size limits. From a recording, **Save local copy** saves a single request, and **Scan for unsaved transfers** tries the automatic pass again.
+- **Storage.** **Settings** shows the **Active storage** location and the location saved for next launch; if they match, it says so without repeating the path. The custom-folder controls appear only when Custom local folder is selected. Choose default, portable or custom storage, select **Save for next launch**, and restart XBDM Bridge. Existing files are not moved. Use **Settings → Open data folder** to open the current location, or **Recordings → Open file…** to open a recording from an older location. Notes and saved files use the current location. Keep recordings and saved files private.
+
+## Command line
+
+The CLI does everything the desktop app does with saved recordings: list and open them, read activity, transactions, raw events and file requests, export command coverage, manage saved files and archive notes, search the command reference, and change the storage setting. Live capture stays in the desktop app.
+
+In a published folder, run `XbdmBridge.Cli.exe` next to `XbdmBridge.App.exe`. From a source checkout, use `dotnet run --project src/XbdmBridge.Cli -c Release -- <command>`. Run `--help` for every command and option, and `--version` for the version.
+
+In a published folder the CLI uses the same storage as the desktop app, the **Active storage** location in **Settings**, so it sees the same recordings. It reads the app's storage setting from the folder it is in, so keep the two programs together. `recordings` prints the folder in use. To use another folder, pass `--root FOLDER`; `--root .` uses the current folder. From a source checkout, both programs use the checkout unless you changed the app's storage setting; in that case pass the **Active storage** path as `--root`. The examples below use a published folder in PowerShell:
+
+```powershell
+.\XbdmBridge.Cli.exe recordings
+.\XbdmBridge.Cli.exe overview <recording file>
+.\XbdmBridge.Cli.exe activity <recording file> --investigation 1
+.\XbdmBridge.Cli.exe transactions <recording file> --take 20
+.\XbdmBridge.Cli.exe file-requests <recording file>
+.\XbdmBridge.Cli.exe --root D:\OtherRecordings recordings
+```
+
+`recordings` prints each recording's full path; pass that path to the other commands. Without `--investigation`, `activity` lists the investigations and summarizes the whole recording. `transactions`, `events` and `timeline` show one page at a time (up to 100 or 200 rows); use `--skip` and `--take` to move through longer recordings. For portable archives, use `timeline` instead of `transactions` and `events`, and `notes` and `note` for local notes.
+
+To practice without a console, run `practice`: it saves the same made-up recording as **Help → Open practice recording** and prints its path. Then try `activity <path> --investigation 1`.
+
+Commands that copy private data out of storage ask you to confirm: `export-retained` always needs `--confirm-private`, and `export-archive` needs it for archives from a real console. Neither overwrites an existing file. `commands getmem` searches the command reference, and `explain "getmem addr=0x82000000 length=4"` explains one request line.
+
+Use **Help** for guide topics and offline practice, and **Reference** for the command catalog. Selecting a tab in the top bar returns to where you left it. The status bar at the bottom shows the capture state on every tab. Use **Refresh** in Recordings or Saved files to rescan local files. See [Transport](TRANSPORT.md) for listener and recording behavior.

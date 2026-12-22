@@ -1,0 +1,35 @@
+name: Documentation correction
+description: Report an unclear or inaccurate instruction.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Keep this report public-safe. Use synthetic examples only. Omit recordings, console identifiers, keys, addresses, personal paths, screenshots of live data and proprietary files. For sensitive concerns follow SECURITY.md.
+  - type: input
+    id: page
+    attributes:
+      label: Page and section
+      description: Give the guide name and heading or a public link.
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: Which step is incorrect or unclear?
+    validations:
+      required: true
+  - type: textarea
+    id: fix
+    attributes:
+      label: Suggested correction
+      description: Describe what would make the guide accurate.
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: I have removed private and sensitive information.
+          required: true

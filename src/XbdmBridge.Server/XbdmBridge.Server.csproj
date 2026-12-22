@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../XbdmBridge.Core/XbdmBridge.Core.csproj" />
+    <InternalsVisibleTo Include="XbdmBridge.Tests" />
+  </ItemGroup>
+</Project>

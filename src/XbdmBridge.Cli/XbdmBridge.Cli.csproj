@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../XbdmBridge.Core/XbdmBridge.Core.csproj" />
+    <ProjectReference Include="../XbdmBridge.Server/XbdmBridge.Server.csproj" />
+    <InternalsVisibleTo Include="XbdmBridge.Tests" />
+  </ItemGroup>
+</Project>

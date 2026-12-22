@@ -1,0 +1,38 @@
+<UserControl x:Class="XbdmBridge.App.RecordingWorkspaceHeader"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel Margin="0,0,0,4">
+        <Border Background="{StaticResource Panel}" CornerRadius="{StaticResource ControlRadius}"
+                Padding="8,4" Margin="0,0,0,4">
+            <TextBlock x:Name="Provenance" Foreground="{StaticResource Muted}" TextWrapping="Wrap"
+                       AutomationProperties.LiveSetting="Polite" />
+        </Border>
+        <Button x:Name="SourceReturnAction" Style="{StaticResource BackLinkButton}" Visibility="Collapsed"
+                HorizontalAlignment="Left" Margin="0,0,0,2" />
+        <Border BorderBrush="{StaticResource Edge}" BorderThickness="0,0,0,1" Margin="0,0,0,4">
+            <DockPanel>
+                <Button x:Name="ArchiveAnalysisAction" DockPanel.Dock="Right" Style="{StaticResource CompactButton}" Content="Analyze traffic…"
+                        Visibility="Collapsed" IsEnabled="False" VerticalAlignment="Center" Margin="8,0,0,4" />
+                <WrapPanel KeyboardNavigation.TabNavigation="Continue">
+                    <Button x:Name="OverviewTab" Style="{StaticResource ResearchNavigationButton}" Content="Overview" IsEnabled="False" Margin="0,0,2,0" ToolTipService.ShowOnDisabled="True" />
+                    <Button x:Name="ActivityTab" Style="{StaticResource ResearchNavigationButton}" Content="Activity &amp; investigations" IsEnabled="False" Margin="0,0,2,0" ToolTipService.ShowOnDisabled="True" />
+                    <Button x:Name="TransactionsTab" Style="{StaticResource ResearchNavigationButton}" Content="Transactions" IsEnabled="False" Margin="0,0,2,0" ToolTipService.ShowOnDisabled="True" />
+                    <Button x:Name="RawTab" Style="{StaticResource ResearchNavigationButton}" Content="Raw events" IsEnabled="False" Margin="0,0,2,0" ToolTipService.ShowOnDisabled="True" />
+                    <Button x:Name="FilesTab" Style="{StaticResource ResearchNavigationButton}" Content="File requests" IsEnabled="False" Margin="0,0,2,0" ToolTipService.ShowOnDisabled="True" />
+                </WrapPanel>
+            </DockPanel>
+        </Border>
+        <DockPanel x:Name="WorkStatus">
+            <Button x:Name="WorkCancel" DockPanel.Dock="Right" Style="{StaticResource WorkCancelButton}" Content="Cancel" IsEnabled="False" Margin="8,0,0,0" />
+            <TextBlock x:Name="Availability" AutomationProperties.LiveSetting="Polite" VerticalAlignment="Center" Margin="0,2,0,0">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock" BasedOn="{StaticResource StatusText}">
+                        <Style.Triggers>
+                            <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+        </DockPanel>
+    </StackPanel>
+</UserControl>

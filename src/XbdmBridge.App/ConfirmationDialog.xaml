@@ -1,0 +1,17 @@
+<Window x:Class="XbdmBridge.App.ConfirmationDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Background="{StaticResource ShellChrome}" Foreground="{StaticResource ShellText}"
+        FontFamily="{StaticResource BodyFont}" FontSize="{StaticResource BodySize}"
+        SizeToContent="WidthAndHeight" ResizeMode="NoResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" MaxWidth="520">
+    <StackPanel Margin="20,16,20,16">
+        <TextBlock x:Name="Heading" Style="{StaticResource Section}" Foreground="{StaticResource EvidenceWarning}" TextWrapping="Wrap" />
+        <TextBlock x:Name="Message" TextWrapping="Wrap" Margin="0,8,0,16" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button x:Name="ConfirmButton" Click="Confirm" Margin="0,0,8,0" />
+            <!-- Cancel is the default so Enter and Escape never confirm a private export by accident. -->
+            <Button Content="Cancel" IsCancel="True" IsDefault="True" Style="{StaticResource PrimaryButton}" />
+        </StackPanel>
+    </StackPanel>
+</Window>

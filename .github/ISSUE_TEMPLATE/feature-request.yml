@@ -1,0 +1,28 @@
+name: Feature request
+description: Discuss a future improvement. No new features are currently planned.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Keep this report public-safe. Use synthetic examples only. Omit recordings, console identifiers, keys, addresses, personal paths, screenshots of live data and proprietary files. For sensitive concerns follow SECURITY.md.
+  - type: textarea
+    id: need
+    attributes:
+      label: Use case
+      description: What task is difficult today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Desired outcome
+      description: Describe the smallest improvement and any existing alternatives.
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: I have removed private and sensitive information.
+          required: true

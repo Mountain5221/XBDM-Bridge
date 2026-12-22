@@ -1,0 +1,38 @@
+# Development
+
+Prerequisites: Git, PowerShell 7, stable .NET 10 SDK. global.json requests 10.0.100 minimum with latestFeature roll-forward within 10.0; prereleases are excluded. A manual CI run installs a stable 10.0.x SDK.
+
+From the repository root:
+
+    pwsh -NoProfile -File ./scripts/validate.ps1
+
+Or run the individual stages:
+
+    dotnet --info
+    dotnet restore XbdmBridge.slnx
+    dotnet build XbdmBridge.slnx -c Release --no-restore
+    dotnet test XbdmBridge.slnx -c Release --no-build --no-restore
+    dotnet run --project src/XbdmBridge.Cli -c Release --no-build -- --help
+    dotnet run --project src/XbdmBridge.Cli -c Release --no-build -- --version
+
+On Windows, run the desktop app with `dotnet run --project src/XbdmBridge.App -c Release --no-build`. The CLI provides the offline desktop features (run `--help` for the list) plus recorded comparisons and retained-file extraction; live capture stays in the desktop app. The retired `serve` command exits 1 with a diagnostic; help and version exit 0. The validation script checks these exit codes, help/version output, and representative ignore paths. Restore requires NuGet access. The test suite requires no Xbox SDK/runtime binaries or Xbox.
+
+## Publishing
+
+`pwsh -NoProfile -File ./scripts/publish.ps1` publishes the desktop app and CLI as one self-contained Windows x64 folder at `artifacts/publish/XbdmBridge-<version>-win-x64`, with `LICENSE.txt` and the release documentation: [RELEASE_README.md](RELEASE_README.md) copied as `README.md`, plus `GETTING_STARTED.md`, `TRANSPORT.md` and `PRIVACY.md`. Public packages omit debug symbols. The release README is written for downloaded copies; keep it in step with the app. The script fails if any of these files links to a relative file that is not in the published folder. Add `-Zip` for a zip beside it, or `-Output <folder>` for another location. The folder runs without an installed .NET runtime: start `XbdmBridge.App.exe`, or run `XbdmBridge.Cli.exe --help`. The script runs no tests (run `validate.ps1` first), refuses to overwrite earlier output, and creates no tag or release. The version comes from `Directory.Build.props`.
+
+Default storage follows the normal rules: inside this checkout the published app uses the checkout folder, and copied anywhere else it uses `%LOCALAPPDATA%\XbdmBridge`. To keep using recordings from the checkout, choose **Settings → Custom local folder** and select the checkout, or move the files.
+
+## Local research
+
+Keep reference archives outside Git, preferably in a separate absolute research root. ResearchPaths describes five local-only locations: references-local, captures-local, sessions-local, profiles-local and data. The type does not create directories or grant filesystem access. Root-level copies under the checkout are ignored, but ignore rules are not a security boundary. Never force-add private material. Current builds record local JSONL journals and reopen portable JSON archives. The desktop retains supported transfer payloads and annotations in its configured local research root.
+
+Run `pwsh -NoProfile -File ./scripts/proxy-stress.ps1` for a focused loopback stress check. Record the revision, environment, commands, results and limitations in the pull request.
+
+## Decisions
+
+- Core has no project dependencies. Server references Core, and CLI and App use Server. The Windows-targeted WPF app stays separate from headless tests. SQLite and extension assemblies are deferred until real use.
+- .NET 10, nullable, deterministic builds and warnings-as-errors. xUnit v2 and runner/Test SDK versions are explicitly pinned. Transitive lock files are not used.
+- Typed IDs and immutable byte-range metadata keep recording separate from parsing. The relay never depends on a decoder; offline readers interpret recordings afterwards.
+- The listener is loopback-only, port 730 by default, or an available port when set to 0 (tests use 0). Queue, capture, line and deadline limits are bounded defaults chosen by the bridge, not protocol facts.
+- Windows is the only supported platform. XBDM clients and Xbox Neighborhood are Windows tools, so the bridge is used on Windows or in a Windows VM. Core, Server and CLI keep plain `net10.0` targets only because they need no Windows API; that is not a Linux support claim. GitHub Actions validates on Windows only, and only when the owner starts the workflow manually from the Actions tab; pushes and pull requests do not trigger it. Local `validate.ps1` is the routine check.

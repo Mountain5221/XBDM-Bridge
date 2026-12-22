@@ -1,0 +1,9 @@
+<UserControl x:Class="XbdmBridge.App.ReferenceView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:XbdmBridge.App">
+    <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="Reference" Style="{StaticResource PageHeading}" />
+        <local:CommandKnowledgeView x:Name="Catalog" />
+    </DockPanel>
+</UserControl>

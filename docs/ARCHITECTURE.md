@@ -1,0 +1,57 @@
+# Architecture
+
+XBDM Bridge is a Windows desktop proxy that sits between an existing Xbox 360 tool and a console, records both directions of the XBDM traffic, and reads those recordings offline. This page describes the system as built.
+
+## Projects
+
+| Project | Target | Responsibility |
+| --- | --- | --- |
+| `XbdmBridge.Core` | `net10.0` | Typed IDs, traffic metadata, loopback listener options, research paths, storage choice and capture catalog discovery. No project dependencies. |
+| `XbdmBridge.Server` | `net10.0` | The relay, the capture recorder and journal, and every offline reader and analysis. References Core. No WPF, COM or SDK dependency. |
+| `XbdmBridge.Cli` | `net10.0` | Offline-only commands covering every offline desktop feature, calling the same Server code; see `--help`. Commands work on a research root: `--root` (relative to the current directory), or by default the root the desktop app would resolve from the CLI's own folder and its `storage.local.json`, so a published app and CLI share storage. Output from recordings has control characters replaced. Private exports require `--confirm-private`. The former `serve` command is retired and exits 1. |
+| `XbdmBridge.App` | `net10.0-windows` | The WPF desktop app. Uses Server; keeps sockets and wire framing out of UI code. |
+| `XbdmBridge.Tests` | `net10.0` | xUnit tests for Core, Server and CLI, using synthetic data and loopback sockets only. |
+| `XbdmBridge.App.Tests` | `net10.0-windows` | xUnit tests for desktop logic: capture lifecycle, setup validation, preferences, row formatting, deletion eligibility and error reporting, using temporary folders and loopback sockets only. No windows are shown. |
+
+Windows is the only supported platform. The headless projects target plain `net10.0` because they need no Windows API, not as a portability promise.
+
+## Relay
+
+`CaptureProxy` listens on loopback only and forwards each accepted client to one explicitly selected target: a private IPv4 console address (10/8, 172.16/12, 192.168/16) or a loopback mock on a different port. Starting a capture in the desktop app is the authorization action; nothing connects upstream on its own.
+
+Two bounded byte pumps per connection move bytes unchanged in each direction. Received bytes are recorded before they are forwarded, and successful sends are recorded separately. Half-close, cancellation, connection limits and deterministic teardown are preserved. The relay never consults a decoder, parser or command catalog, so unknown commands and opaque binary traffic pass through untouched.
+
+## Recording
+
+`ResearchCapture` keeps a bounded in-memory ring for the live view and writes every event to an append-only JSONL journal (`xbdmbridge-proxy-journal`, schema 1) under the research root's `captures-local` folder. An orderly stop writes a footer with retained events, raw bytes, lost events and any storage error, so incomplete or failed recordings stay identifiable. Lost events and storage faults are reported, never hidden.
+
+The reader also accepts `xbdmbridge-simulator-journal` and portable schema-1 JSON archives. It preserves source coordinates and historical injection provenance.
+
+## Offline analysis
+
+All analysis reads stopped recordings and never touches the network.
+
+- **Readers.** `ProxyJournalReader` streams and validates JSONL journals with bounded buffers. `ProxyCaptureReader` dispatches between journals and portable archives.
+- **Discovery.** `ProxyDiscovery` rebuilds request/response transactions per connection for the framing families that recorded evidence supports. When the next boundary cannot be established it stops interpreting that stream and reports where, leaving the raw events available.
+- **Views over the evidence.** Paged transactions, raw events with filters, capture search, activity summaries, overview counts, recorded command comparison and an allowlisted coverage export are separate bounded projections over the same readers.
+- **Reference.** `CommandReference` is an offline catalog of command explanations used by the Reference workspace and the recording inspector. It never affects the relay.
+
+## Retained files
+
+After a capture stops, `AutomaticFileRetention` can extract GETFILE downloads and SENDFILE uploads from the recording into `captures-local/retained-downloads`. Each artifact keeps its session, connection, remote path, direction, length, hash, source range and completeness. Partial transfers stay labeled partial. `RetainedFileCatalog` and `FileTransferExplorer` read these artifacts back. Payloads are untrusted, never executed, and leave the machine only through an explicit local export.
+
+## Desktop app
+
+`MainWindow` hosts six workspaces with top navigation: Capture, Recordings, Saved files (`RetainedFilesView`), Reference, Help and Settings.
+
+- **Capture** validates setup, starts and stops `CaptureProxy` through `LiveTrafficViewModel`, shows live traffic and recorder health, and hands the just-stopped journal to Recordings.
+- **Recordings** lists journals and archives, opens a recording workspace with overview, transactions, raw events, file requests and local notes, and links each result back to its source events.
+- **Saved files** groups saved copies by recording and source request and owns inspection and export.
+- **Reference** and **Help** present the offline command catalog and fixed help topics. Help can open an inert practice recording.
+- **Settings** chooses the research root for the next launch: default, portable or a custom absolute folder.
+
+Long reads run off the UI thread with cancellation and stale-result guards. Notes are stored under the research root's `data/session-annotations` folder.
+
+## Local data
+
+The research root holds `references-local`, `captures-local`, `sessions-local`, `profiles-local` and `data`. When running from a checkout the default root is the repository folder; otherwise it is `%LOCALAPPDATA%\XbdmBridge`. The saved capture address and error records live in the same per-user folder. A checkout is recognized by `XbdmBridge.slnx`. These folders are ignored by Git and contain private evidence. Recordings, notes, paths and artifacts are treated as untrusted input, and console paths are never used as host paths.

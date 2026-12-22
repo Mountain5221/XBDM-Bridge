@@ -1,0 +1,68 @@
+<UserControl x:Class="XbdmBridge.App.ProxyRawEventView"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+
+ Background="{StaticResource ShellBackground}" Foreground="{StaticResource ShellText}" FontFamily="{StaticResource BodyFont}" FontSize="{StaticResource BodySize}">
+ <Grid Margin="0,4,0,0">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="2*" MinHeight="70"/><RowDefinition x:Name="InspectorSplitterRow" Height="8"/><RowDefinition x:Name="InspectorDetailRow" Height="*" MinHeight="65"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <StackPanel Margin="0,0,0,4">
+   <TextBlock Text="Raw capture events" Style="{StaticResource WorkspaceHeading}"/>
+   <TextBlock Text="Bytes and connection events exactly as recorded. May contain console keys or memory."
+              Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+   <TextBlock x:Name="FilterSummary" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Margin="0,4,0,0" Foreground="{StaticResource Muted}" />
+   <Expander Header="Advanced filters" IsExpanded="False" Margin="0,4,0,0" Foreground="{StaticResource Muted}">
+   <StackPanel>
+   <WrapPanel x:Name="Filters" Margin="0,4,0,0">
+    <StackPanel Orientation="Horizontal" Margin="0,0,8,6">
+     <Label Content="Kind" Foreground="{StaticResource Muted}"/>
+     <TextBox x:Name="KindFilter" Width="110" MaxLength="128" Margin="0,0,8,0"/>
+    </StackPanel>
+    <StackPanel Orientation="Horizontal" Margin="0,0,8,6">
+     <Label Content="Connection ID" Foreground="{StaticResource Muted}"/>
+     <TextBox x:Name="ConnectionFilter" Width="260" MaxLength="36" Margin="0,0,8,0"/>
+    </StackPanel>
+    <StackPanel Orientation="Horizontal" Margin="0,0,8,6">
+     <Label Content="Marker / #event" Foreground="{StaticResource Muted}"/>
+     <TextBox x:Name="MarkerFilter" Width="200" MaxLength="1024" Margin="0,0,8,0"/>
+    </StackPanel>
+    <StackPanel Orientation="Horizontal" Margin="0,0,8,6">
+     <Label Content="From event" Foreground="{StaticResource Muted}"/>
+     <TextBox x:Name="FirstFilter" Width="75" MaxLength="19" Margin="0,0,8,0"/>
+    </StackPanel>
+    <StackPanel Orientation="Horizontal" Margin="0,0,8,6">
+     <Label Content="To event" Foreground="{StaticResource Muted}"/>
+     <TextBox x:Name="LastFilter" Width="75" MaxLength="19" Margin="0,0,8,0"/>
+    </StackPanel>
+   </WrapPanel>
+   <WrapPanel Margin="0,8,0,0">
+    <Button x:Name="ApplyButton" Content="Apply filters" Click="Apply" Margin="0,0,8,0"/>
+    <Button x:Name="ClearButton" Content="Clear filters" Click="Clear" Margin="0,0,8,0"/>
+   </WrapPanel>
+   </StackPanel>
+   </Expander>
+   <Button x:Name="CancelButton" Content="Cancel reading" Click="Cancel" IsEnabled="False" Visibility="Collapsed" HorizontalAlignment="Left" Margin="0,4,0,0"/>
+  </StackPanel>
+  <DataGrid Grid.Row="1" x:Name="Results" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+            EnableRowVirtualization="True" VirtualizingPanel.VirtualizationMode="Recycling" CanUserSortColumns="False" SelectionChanged="Selected" Style="{StaticResource ResearchGrid}">
+   <DataGrid.Columns>
+    <DataGridTextColumn Header="#" Binding="{Binding Sequence}" Width="75"/>
+    <DataGridTextColumn Header="Elapsed" Binding="{Binding Elapsed}" Width="115"/>
+    <DataGridTextColumn Header="Kind" Binding="{Binding Kind}" Width="215"/>
+    <DataGridTextColumn Header="Direction" Binding="{Binding Direction}" Width="135"/>
+    <DataGridTextColumn Header="Bytes" Binding="{Binding Bytes}" Width="75"/>
+    <DataGridTextColumn Header="Marker" Binding="{Binding Marker}" Width="150"/>
+    <DataGridTextColumn Header="Summary" Binding="{Binding Summary}" Width="*" MinWidth="120"/>
+   </DataGrid.Columns>
+  </DataGrid>
+  <WrapPanel Grid.Row="4" Style="{StaticResource EvidenceFooter}">
+   <TextBlock x:Name="PageLabel" VerticalAlignment="Center" Margin="0,0,8,4"/>
+   <Button x:Name="PreviousButton" Content="Previous" Click="Previous" IsEnabled="False" Style="{StaticResource CompactButton}" Margin="0,0,6,4"/>
+   <Button x:Name="NextButton" Content="Next" Click="Next" IsEnabled="False" Style="{StaticResource CompactButton}" Margin="0,0,6,4"/>
+   <Button x:Name="InspectorToggle" Content="Hide details" Style="{StaticResource CompactButton}" Margin="0,0,6,4"/>
+  </WrapPanel>
+  <GridSplitter x:Name="InspectorSplitter" Grid.Row="2" AutomationProperties.Name="Resize raw evidence inspector" Height="{StaticResource SplitterSize}" HorizontalAlignment="Stretch" VerticalAlignment="Center" ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" />
+  <TextBox Grid.Row="3" x:Name="Detail" AutomationProperties.Name="Selected evidence details" IsReadOnly="True" TextWrapping="NoWrap" AcceptsReturn="True"
+           VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Style="{StaticResource TechnicalTextBox}"/>
+  <TextBlock Grid.Row="5" x:Name="Feedback" TextWrapping="Wrap" Margin="0,8,0,0"/>
+ </Grid>
+</UserControl>

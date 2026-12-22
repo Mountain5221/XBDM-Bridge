@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/XbdmBridge.App/XbdmBridge.App.csproj" />
+    <Project Path="src/XbdmBridge.Core/XbdmBridge.Core.csproj" />
+    <Project Path="src/XbdmBridge.Server/XbdmBridge.Server.csproj" />
+    <Project Path="src/XbdmBridge.Cli/XbdmBridge.Cli.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/XbdmBridge.App.Tests/XbdmBridge.App.Tests.csproj" />
+    <Project Path="tests/XbdmBridge.Tests/XbdmBridge.Tests.csproj" />
+  </Folder>
+</Solution>

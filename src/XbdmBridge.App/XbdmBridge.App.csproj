@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyTitle>XBDM Bridge</AssemblyTitle>
+    <Product>XBDM Bridge</Product>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <ApplicationIcon>Assets/XbdmBridge.ico</ApplicationIcon>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../XbdmBridge.Server/XbdmBridge.Server.csproj" />
+    <Resource Include="Assets/XbdmBridge.ico" />
+    <InternalsVisibleTo Include="XbdmBridge.App.Tests" />
+  </ItemGroup>
+</Project>

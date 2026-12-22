@@ -1,0 +1,64 @@
+<UserControl x:Class="XbdmBridge.App.FileTransferView"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:local="clr-namespace:XbdmBridge.App"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Background="{StaticResource ShellBackground}" Foreground="{StaticResource ShellText}" FontFamily="{StaticResource BodyFont}" FontSize="{StaticResource BodySize}">
+ <DockPanel Margin="0,4,0,0">
+   <StackPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+    <WrapPanel>
+     <TextBlock Text="File requests" Style="{StaticResource WorkspaceHeading}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+     <TextBlock x:Name="SavedSummary" Style="{StaticResource StatusText}" VerticalAlignment="Center"/>
+    </WrapPanel>
+   <WrapPanel Style="{StaticResource Toolbar}" Margin="0,4,0,0">
+    <Label Content="Search this _page" Target="{Binding ElementName=PageSearch}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Padding="0,0,6,0"/>
+    <TextBox x:Name="PageSearch" Width="210" MaxLength="256" Margin="0,0,8,4" TextChanged="PageSearchChanged" AutomationProperties.Name="Search loaded file requests" ToolTip="Searches only the rows shown on this page."/>
+    <Button x:Name="ClearSearchButton" Content="Clear search" Click="ClearSearch" Style="{StaticResource CompactButton}" Margin="0,0,8,4"/>
+    <TextBlock x:Name="VisibleCount" Style="{StaticResource StatusText}" VerticalAlignment="Center" Margin="0,0,0,4"/>
+    <Button x:Name="RefreshButton" Content="Refresh" Click="Refresh" Style="{StaticResource CompactButton}" Margin="8,0,6,4"/>
+    <Button x:Name="CancelButton" Content="Cancel" Click="Cancel" Style="{StaticResource CompactButton}" Visibility="Collapsed" Margin="0,0,0,4"/>
+   </WrapPanel>
+  </StackPanel>
+  <TextBlock DockPanel.Dock="Bottom" x:Name="Feedback" Style="{StaticResource StatusText}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite"/>
+  <WrapPanel DockPanel.Dock="Bottom" Style="{StaticResource EvidenceFooter}">
+   <TextBlock x:Name="PageLabel" Style="{StaticResource StatusText}" VerticalAlignment="Center" Margin="0,0,8,4"/>
+   <Button x:Name="PreviousButton" Content="Previous" Click="Previous" IsEnabled="False" Style="{StaticResource CompactButton}" Margin="0,0,6,4"/>
+   <Button x:Name="NextButton" Content="Next" Click="Next" IsEnabled="False" Style="{StaticResource CompactButton}" Margin="0,0,6,4"/>
+   <Button Visibility="Collapsed" Style="{StaticResource CompactButton}" x:Name="SourceButton" Content="View source events" Click="OpenSource" IsEnabled="False" Margin="0,0,8,0"/>
+   <Button x:Name="LibraryButton" Content="View in Saved files" Click="BrowseLibrary" Style="{StaticResource CompactButton}"
+           Visibility="Collapsed" Margin="0,0,8,0"/>
+   <Button x:Name="InspectorToggle" Content="Hide details" Style="{StaticResource CompactButton}" Margin="0,0,6,4"/>
+  </WrapPanel>
+  <Grid x:Name="EvidenceLayout">
+   <Grid.RowDefinitions><RowDefinition Height="*" MinHeight="72"/><RowDefinition Height="0"/><RowDefinition Height="0"/></Grid.RowDefinitions>
+   <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="0"/><ColumnDefinition Width="0"/></Grid.ColumnDefinitions>
+  <DataGrid x:Name="Results" AutomationProperties.Name="Recorded file requests" VirtualizingPanel.VirtualizationMode="Recycling" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+   EnableRowVirtualization="True" CanUserSortColumns="False" SelectionMode="Single" SelectionChanged="Selected" Style="{StaticResource ResearchGrid}">
+   <DataGrid.Columns>
+    <DataGridTextColumn Binding="{Binding Row.RequestSequence}" Width="72" MinWidth="64">
+     <DataGridTextColumn.Header>
+      <TextBlock Text="Event" ToolTip="Request event number. Proxy rows follow decoder completion order."/>
+     </DataGridTextColumn.Header>
+    </DataGridTextColumn>
+    <DataGridTextColumn Header="Operation" Binding="{Binding Row.Operation}" Width="114" MinWidth="104"/>
+    <DataGridTextColumn Header="Console path" Binding="{Binding Row.PathLabel}" Width="*" MinWidth="120"/>
+    <DataGridTextColumn Header="Status" Binding="{Binding Row.Status}" Width="65" MinWidth="55"/>
+    <DataGridTextColumn Header="Outcome" Binding="{Binding Row.Outcome, Converter={x:Static local:PlainOutcome.Instance}}" Width="154" MinWidth="140"/>
+    <DataGridTextColumn Header="Size (bytes)" Binding="{Binding Row.PayloadBytes, StringFormat=N0}" Width="100" MinWidth="92"/>
+    <DataGridTextColumn Header="Local copy" Binding="{Binding LocalCopy}" Width="132" MinWidth="128"/>
+   </DataGrid.Columns>
+  </DataGrid>
+  <Border x:Name="EmptyPanel" Background="{StaticResource TableSurface}" IsHitTestVisible="False">
+   <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="460" Margin="12,4">
+    <TextBlock x:Name="EmptyTitle" Text="Reading recording…" Style="{StaticResource Section}" TextAlignment="Center" TextWrapping="Wrap"/>
+    <TextBlock x:Name="EmptyMessage" Text="Checking file requests." Style="{StaticResource EmptyStateText}" TextAlignment="Center" Margin="0,6,0,0"/>
+   </StackPanel>
+  </Border>
+  <GridSplitter x:Name="InspectorSplitter" Grid.Row="1" Height="{StaticResource SplitterSize}" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" ShowsPreview="True" AutomationProperties.Name="Resize file request details"/>
+  <DockPanel x:Name="InspectorPanel" Grid.Row="2">
+   <TextBlock DockPanel.Dock="Top" Text="File request details" Style="{StaticResource Section}" Margin="0,0,0,4"/>
+   <TextBox x:Name="Detail" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True"
+    VerticalScrollBarVisibility="Auto" Style="{StaticResource TechnicalTextBox}" AutomationProperties.Name="Selected file request details"/>
+  </DockPanel>
+  </Grid>
+  </DockPanel>
+</UserControl>

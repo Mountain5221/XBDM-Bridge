@@ -1,0 +1,260 @@
+<UserControl x:Class="XbdmBridge.App.RecordingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:XbdmBridge.App">
+    <DockPanel Margin="{StaticResource WorkspaceMargin}">
+        <TextBlock x:Name="Feedback" DockPanel.Dock="Bottom" Foreground="{StaticResource Muted}"
+                   TextWrapping="Wrap" Margin="0,10,0,0" AutomationProperties.LiveSetting="Polite" />
+        <Grid x:Name="Controls">
+            <DockPanel x:Name="CatalogPanel">
+                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <TextBlock Text="Recordings" Style="{StaticResource PageHeading}" />
+                    <TextBlock x:Name="LibraryLocation" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis" Margin="0,3,0,8" />
+                    <WrapPanel Margin="0,0,0,4">
+                        <Button x:Name="OpenSelectedButton" Content="_Open selected" Click="OpenSelected" IsEnabled="False"
+                                Style="{StaticResource PrimaryButton}" Margin="0,0,8,4" ToolTipService.ShowOnDisabled="True"
+                                ToolTip="Open the selected recording. Double-click or Enter also opens it." />
+                        <Button Content="Open _file…" Click="BrowseCapture" Margin="0,0,8,4"
+                                ToolTip="Browse for a recording or enter its full path in the file picker." />
+                        <Button Content="Re_fresh" Click="RefreshCatalog" Margin="0,0,8,4" />
+                        <Button Content="Save as portable archive…" Click="SaveCurrent" Margin="0,0,8,4"
+                                ToolTip="Save the last stopped recording as a portable JSON archive (small recordings only)." />
+                        <Button x:Name="DeleteSelectedButton" Content="_Delete…" Click="DeleteSelected" IsEnabled="False"
+                                Margin="0,0,8,4" ToolTipService.ShowOnDisabled="True"
+                                ToolTip="Move the selected recording to the Recycle Bin. Notes and saved file copies are kept." />
+                        <Button x:Name="CatalogDetailsToggle" Content="Hide details" Click="ToggleCatalogDetails"
+                                Style="{StaticResource CompactButton}" Margin="0,0,0,4" />
+                    </WrapPanel>
+                    <WrapPanel>
+                        <Label Content="_Search recordings" Target="{Binding ElementName=CatalogSearch}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
+                        <TextBox x:Name="CatalogSearch" Width="206" MaxLength="256" TextChanged="CatalogSearchChanged"
+                                 AutomationProperties.Name="Search recordings" Margin="0,0,8,4" />
+                        <Label Content="Source" Target="{Binding ElementName=CatalogSource}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
+                        <!-- Filled from the sources present in the catalog; see RecordingsView.Catalog. -->
+                        <ComboBox x:Name="CatalogSource" Style="{StaticResource ResearchSelector}" Width="190" SelectionChanged="CatalogSourceChanged"
+                                  AutomationProperties.Name="Filter recordings by source" Margin="0,0,8,4" />
+                        <Button Content="Clear filters" Click="ClearCatalogFilters" Style="{StaticResource CompactButton}" Margin="0,0,0,4" />
+                    </WrapPanel>
+                </StackPanel>
+                <TextBlock x:Name="CatalogStatus" DockPanel.Dock="Bottom" Style="{StaticResource StatusText}" Margin="0,6,0,0" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="7*" MinWidth="250" />
+                        <ColumnDefinition x:Name="CatalogSplitterColumn" Width="8" />
+                        <ColumnDefinition x:Name="CatalogDetailsColumn" Width="3*" MinWidth="220" />
+                    </Grid.ColumnDefinitions>
+                    <Grid>
+                        <DataGrid x:Name="FileList" Style="{StaticResource ResearchGrid}" AutoGenerateColumns="False"
+                                  IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False" CanUserSortColumns="True"
+                                  EnableRowVirtualization="True" EnableColumnVirtualization="True"
+                                  VirtualizingPanel.VirtualizationMode="Recycling"
+                                  ScrollViewer.HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Saved recordings"
+                                  SelectionChanged="FileSelected" MouseDoubleClick="FileDoubleClick" KeyDown="FileKeyDown"
+                                  PreviewMouseRightButtonDown="CatalogRightClick" ContextMenuOpening="CatalogContextOpening">
+                            <DataGrid.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="Open selected recording" Click="OpenSelected" />
+                                    <MenuItem Header="Delete recording…" Click="DeleteSelected" />
+                                </ContextMenu>
+                            </DataGrid.ContextMenu>
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn x:Name="CatalogTimeColumn" Header="Time (UTC)" SortMemberPath="ListedUtc" Width="150">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding ListedUtc, StringFormat='{}{0:yyyy-MM-dd HH:mm}'}" ToolTip="{Binding TimeBasis}" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Source" Binding="{Binding SourceHint}" Width="140" />
+                                <DataGridTemplateColumn Header="File" SortMemberPath="Name" Width="*" MinWidth="150">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Name}" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis"
+                                                       ToolTip="{Binding FullPath}" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock x:Name="CatalogEmptyMessage" Text="No local recordings. Start a capture, open a recording, or try offline practice in Help."
+                                   Foreground="{StaticResource Muted}" TextWrapping="Wrap" HorizontalAlignment="Center"
+                                   VerticalAlignment="Center" Margin="20,48,20,20" IsHitTestVisible="False" TextAlignment="Center">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasItems, ElementName=FileList}" Value="False">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
+                    <GridSplitter x:Name="CatalogSplitter" Grid.Column="1" Width="{StaticResource SplitterSize}"
+                                  HorizontalAlignment="Center" VerticalAlignment="Stretch" ResizeDirection="Columns"
+                                  ResizeBehavior="PreviousAndNext" ShowsPreview="True" AutomationProperties.Name="Resize recording catalog and details"
+                                  ToolTip="Resize recording catalog and details" />
+                    <Border x:Name="CatalogDetailsPanel" Grid.Column="2" Style="{StaticResource Card}" Padding="12">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                                <TextBlock Text="Recording details" Style="{StaticResource Section}" />
+                                <TextBlock x:Name="CatalogSelectionTitle" Text="No recording selected" Style="{StaticResource StatusText}" Margin="0,4,0,0" />
+                            </StackPanel>
+                            <TextBlock x:Name="CatalogDetailsNote" DockPanel.Dock="Bottom" Style="{StaticResource StatusText}" TextWrapping="Wrap" Margin="0,8,0,0"
+                                       Text="Select a recording to see its source, time and file details." />
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <!-- Values are read-only text boxes so filenames and paths can be selected and copied. -->
+                                <ItemsControl x:Name="CatalogFacts" AutomationProperties.Name="Selected recording metadata" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Margin="0,0,0,8">
+                                                <TextBlock Text="{Binding Label}" Foreground="{StaticResource Muted}" FontSize="12" />
+                                                <TextBox Text="{Binding Value, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0"
+                                                         Background="Transparent" Padding="0" MinHeight="0" AutomationProperties.Name="{Binding Label}" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </Border>
+                </Grid>
+            </DockPanel>
+
+            <DockPanel x:Name="ReaderPanel" Visibility="Collapsed">
+                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                    <WrapPanel>
+                        <Button x:Name="ReturnButton" Content="← Recordings" Click="ReturnToRecordings" Style="{StaticResource CompactButton}" Margin="0,0,8,4" />
+                        <TextBlock x:Name="OpenedLabel" Style="{StaticResource WorkspaceHeading}" TextTrimming="CharacterEllipsis"
+                                   MaxWidth="420" VerticalAlignment="Center" Margin="0,0,10,4" />
+                        <TextBlock x:Name="OpenedTimestamp" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,10,4" />
+                        <ToggleButton x:Name="RecordingDetails" Content="Recording details" Style="{StaticResource ResearchExpanderHeader}"
+                                      Foreground="{StaticResource ShellText}" Margin="0,0,8,4" />
+                        <Button x:Name="BackToArchiveButton" Content="← Portable archive" Click="BackToArchive" Visibility="Collapsed"
+                                Style="{StaticResource CompactButton}" Margin="0,0,8,4" />
+                        <Button x:Name="ExportButton" Content="_Export copy…" Click="ExportCopy"
+                                ToolTip="Save the opened portable archive to a new local JSON file."
+                                Style="{StaticResource CompactButton}" IsEnabled="False" Margin="0,0,8,4" />
+                    </WrapPanel>
+                    <TextBox x:Name="OpenedFilename" IsReadOnly="True" AutomationProperties.Name="Recording filename"
+                             HorizontalScrollBarVisibility="Auto" Margin="0,2,0,0">
+                        <TextBox.Style>
+                            <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsChecked, ElementName=RecordingDetails}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBox.Style>
+                    </TextBox>
+                </StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <DockPanel x:Name="ArchivePanel" Visibility="Collapsed">
+                        <local:RecordingWorkspaceHeader x:Name="ArchiveHeader" DockPanel.Dock="Top" />
+                        <Grid>
+                            <ScrollViewer x:Name="ArchiveOverviewPanel" Margin="0,4,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel>
+                                <TextBlock Text="Recording overview" Style="{StaticResource WorkspaceHeading}" />
+                                <ItemsControl x:Name="ArchiveFacts" Style="{StaticResource EvidenceFacts}" Margin="0,8,0,0" />
+                                <TextBlock x:Name="SessionSummary" Text="Original recordings are opened read-only." Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                                <TextBlock Text="Start with Activity &amp; investigations to understand the recorded requests. Transactions shows request/response pairs; Raw events preserves the original timeline and local notes." TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,8,0,0" />
+                            </StackPanel>
+                            </ScrollViewer>
+                            <ContentControl x:Name="ArchiveActivityHost" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+                            <Grid x:Name="ArchiveEvidencePanel" Visibility="Collapsed">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="2*" MinHeight="70" />
+                                    <RowDefinition x:Name="ArchiveSplitterRow" Height="8" />
+                                    <RowDefinition x:Name="ArchiveDetailRow" Height="*" MinHeight="100" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <WrapPanel x:Name="FilterPanel" Style="{StaticResource Toolbar}" Margin="0,4,0,4" IsEnabled="False">
+                                    <CheckBox x:Name="TransactionToggle" Content="Transactions" Visibility="Collapsed" Foreground="{StaticResource Muted}"
+                                              VerticalAlignment="Center" Margin="0,0,12,0" Checked="ViewChanged" Unchecked="ViewChanged" />
+                                    <Label Content="_Search" Target="{Binding ElementName=ArchiveSearch}" VerticalAlignment="Center" Foreground="{StaticResource Muted}" Padding="0,0,6,0" />
+                                    <TextBox x:Name="ArchiveSearch" Width="134" MaxLength="256" Margin="0,0,8,0" KeyDown="FilterKeyDown"
+                                             AutomationProperties.Name="Search saved session" />
+                                    <Label Content="Connection ID" Target="{Binding ElementName=ArchiveConnection}" VerticalAlignment="Center" Foreground="{StaticResource Muted}" Padding="0,0,6,0" />
+                                    <TextBox x:Name="ArchiveConnection" Width="91" MaxLength="36" KeyDown="FilterKeyDown"
+                                             AutomationProperties.Name="Saved connection ID prefix" ToolTip="Filter by full connection ID or its displayed prefix" />
+                                    <Button Style="{StaticResource CompactButton}" Content="_Filter" Click="ApplyFilters" Margin="7,0,0,0" />
+                                    <Button Style="{StaticResource CompactButton}" Content="C_lear filters" Click="ClearFilters" Margin="7,0,0,0" />
+                                </WrapPanel>
+                            <DataGrid Grid.Row="1" x:Name="EventList" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+                                      CanUserDeleteRows="False" CanUserSortColumns="False" Style="{StaticResource ResearchGrid}"
+                                      EnableRowVirtualization="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                                      AutomationProperties.Name="Saved session timeline" SelectionChanged="EventSelected">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="#" Binding="{Binding Traffic.Sequence}" Width="50" />
+                                    <DataGridTextColumn x:Name="ElapsedColumn" Header="Elapsed" Binding="{Binding Traffic.Time}" Width="78" />
+                                    <DataGridTextColumn Header="Connection" Binding="{Binding Traffic.Connection}" Width="105" />
+                                    <DataGridTextColumn x:Name="EventColumn" Header="Event" Binding="{Binding Traffic.Event}" Width="145" />
+                                    <DataGridTextColumn x:Name="SummaryColumn" Header="Summary" Binding="{Binding Traffic.Summary}" Width="*" MinWidth="75" />
+                                    <DataGridTextColumn x:Name="CommandColumn" Header="Command" Binding="{Binding Transaction.Command}" Width="2*" MinWidth="95" Visibility="Collapsed" />
+                                    <DataGridTextColumn x:Name="ResponseColumn" Header="Response preview" Binding="{Binding Transaction.Response}" Width="*" MinWidth="75" Visibility="Collapsed" />
+                                    <DataGridTextColumn x:Name="OutcomeColumn" Header="Outcome" Binding="{Binding Transaction.Outcome}" Width="95" Visibility="Collapsed" />
+                                    <DataGridTextColumn x:Name="DurationColumn" Header="Duration" Binding="{Binding Transaction.Duration}" Width="88" Visibility="Collapsed" />
+                                    <DataGridTextColumn Header="Note" Binding="{Binding NoteLabel}" Width="54" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <WrapPanel Grid.Row="4" Style="{StaticResource EvidenceFooter}">
+                                <TextBlock x:Name="RangeText" Text="No events" Foreground="{StaticResource Muted}"
+                                           VerticalAlignment="Center" Margin="0,0,12,6" />
+                                <Button x:Name="PreviousButton" Style="{StaticResource CompactButton}" Content="_Previous" Click="PreviousPage" IsEnabled="False" Margin="0,0,6,6" />
+                                <Button x:Name="NextButton" Style="{StaticResource CompactButton}" Content="_Next" Click="NextPage" IsEnabled="False" Margin="0,0,8,6" />
+                                <Button x:Name="ShowRequestButton" Style="{StaticResource CompactButton}" Content="Show _request event" Click="ShowRequestEvent"
+                                        IsEnabled="False" Visibility="Collapsed" Margin="0,0,6,6" />
+                                <Button x:Name="ArchiveKnowledgeButton" Style="{StaticResource CompactButton}" Content="Command knowledge" Click="OpenArchiveKnowledge"
+                                        IsEnabled="False" Visibility="Collapsed" Margin="0,0,6,6" />
+                                <Button x:Name="ArchiveInspectorToggle" Content="Hide details" Style="{StaticResource CompactButton}" Margin="0,0,6,6" />
+                            </WrapPanel>
+                            <GridSplitter x:Name="ArchiveSplitter" Grid.Row="2" Height="{StaticResource SplitterSize}"
+                                          HorizontalAlignment="Stretch" VerticalAlignment="Center" ResizeDirection="Rows"
+                                          ResizeBehavior="PreviousAndNext" ShowsPreview="True" AutomationProperties.Name="Resize event details" />
+                            <TabControl x:Name="ArchiveInspector" Grid.Row="3" AutomationProperties.Name="Selected evidence inspector">
+                                <TabItem x:Name="ArchiveDetailsTab" Header="Details">
+                                    <TextBox x:Name="EventDetail" Text="Select an event to inspect its detail." IsReadOnly="True"
+                                         TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Style="{StaticResource TechnicalTextBox}"
+                                         AutomationProperties.Name="Saved event details" />
+                                </TabItem>
+                                <TabItem x:Name="ArchiveNotesTab" Header="Local notes" IsEnabled="False">
+                                    <DockPanel x:Name="NotePanel" IsEnabled="False">
+                                    <Label x:Name="NoteLabel" DockPanel.Dock="Top" Content="Local event _note" Target="{Binding ElementName=NoteDraft}"
+                                           Foreground="{StaticResource Muted}" Padding="0,0,0,5" />
+                                    <Button DockPanel.Dock="Bottom" x:Name="SaveNoteButton" Content="_Save note" Click="SaveNote"
+                                            ToolTip="Save an empty note to clear it" IsEnabled="False" HorizontalAlignment="Right" Margin="0,5,0,0" />
+                                    <TextBox x:Name="NoteDraft" AcceptsReturn="True" MaxLength="1024" TextWrapping="Wrap"
+                                             VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Local event note"
+                                             TextChanged="NoteEdited" />
+                                </DockPanel>
+                                </TabItem>
+                            </TabControl>
+                            </Grid>
+                        </Grid>
+                    </DockPanel>
+                    <ContentControl x:Name="JournalHost" Visibility="Collapsed"
+                                    HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+                    <Border x:Name="KnowledgePane" Grid.Column="1" Width="310" Visibility="Collapsed"
+                            Style="{StaticResource Card}" Padding="13" Margin="12,0,0,0">
+                        <DockPanel>
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                                <Button DockPanel.Dock="Right" Content="Close" Click="CloseCommandKnowledge"
+                                        AutomationProperties.Name="Close command knowledge" Margin="8,0,0,0" Padding="8,4" />
+                                <TextBlock Text="Command knowledge" Style="{StaticResource Section}" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <local:CommandKnowledgeView x:Name="InspectorKnowledge" />
+                        </DockPanel>
+                    </Border>
+                </Grid>
+            </DockPanel>
+        </Grid>
+    </DockPanel>
+</UserControl>

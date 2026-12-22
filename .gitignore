@@ -1,0 +1,58 @@
+# Build/IDE artifacts
+**/bin/
+**/obj/
+.vs/
+.idea/
+TestResults/
+artifacts/
+*.user
+*.suo
+# Local research and sensitive data
+/references-local/
+/captures-local/
+/sessions-local/
+/profiles-local/
+/data/
+*.local.json
+*.pcap
+*.pcapng
+*.sqlite
+*.sqlite3
+*.db
+*.db-wal
+*.db-shm
+*.zip
+*.z[0-9][0-9]
+*.7z
+*.rar
+*.xex
+*.dll
+*.exe
+*.pdb
+*.gpr
+*.rep/
+*.gbf
+*.bin
+*.dmp
+.env
+.env.*
+
+# Optional desktop portable storage (private, wherever the build is copied)
+**/research-data/
+
+# Custom research roots inside a checkout must not expose private research data
+**/references-local/
+**/captures-local/
+**/sessions-local/
+**/profiles-local/
+**/data/rules-workspace.json
+**/data/session-annotations/
+
+# Journals, arbitrary archive exports and local preferences.
+# Keep the SDK selection file visible to Git.
+*.jsonl
+*.json
+!/global.json
+capture-address.txt
+error-logs/
+retained-downloads/

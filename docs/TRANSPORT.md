@@ -1,0 +1,7 @@
+# Capture transport
+
+Start live capture from the [desktop app](GETTING_STARTED.md#record-a-session). The listener binds loopback, with local port 730 by default or an available port when configured as 0. Choose an explicitly authorized private IPv4 endpoint or an isolated loopback mock. The default connection limit is 16. **Listener settings** allows 1–64 connections.
+
+The proxy pumps preserve bytes in both directions and relay unknown commands without decoding them. Client and console half-closes propagate independently. Journals retain source-received bytes, then record successful socket sends as separate events. Capture limits and storage faults can stop forwarding and cause new connections to be refused. Inspect the stopped journal's gap count, storage status, and any unconfirmed forward ranges before drawing conclusions.
+
+Offline analysis works on the stored evidence. Decode failure leaves the raw-event reader available. The reader also supports Bridge simulator journals and portable archives. The current CLI handles recorded evidence only.

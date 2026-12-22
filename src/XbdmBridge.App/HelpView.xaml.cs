@@ -1,0 +1,53 @@
+using System.Windows;
+using System.Windows.Controls;
+
+namespace XbdmBridge.App;
+
+public partial class HelpView : UserControl
+{
+    internal event EventHandler? PracticeRequested;
+
+    internal void SetPracticeBusy(bool busy)
+    {
+        PracticeButton.IsEnabled = !busy;
+        if (busy) PracticeMessage.Text = "";
+    }
+
+    internal void SetPracticeMessage(string message) => PracticeMessage.Text = message;
+
+    private void OpenPractice(object sender, RoutedEventArgs e) => PracticeRequested?.Invoke(this, EventArgs.Empty);
+
+    private sealed record HelpTopic(string Title, string[] Paragraphs);
+
+    private static readonly HelpTopic[] GuideTopics =
+    [
+        new("Practice with a saved recording", ["Open Help → Open practice recording. This saves and opens a small made-up recording without starting a capture. In Activity & investigations, select Read console information and choose View source events. Compare the four requests in that investigation with the startup and goodbye around it. Look at getmem and its 01020304 reply, then at practice_unknown, which got an error reply. The bytes are made up for learning."]),
+        new("Record a session", ["In Capture, enter your console's IPv4 address and port, or a loopback mock for testing. Start capture connects only to the address shown. Setup problems appear beside the fields. When the app shows Waiting for Xbox tool, connect your tool to the local address on 127.0.0.1. The local port defaults to 730; use 0 to pick a free port, then copy the address after starting. A connected tool can change the real console.", "Wait a few seconds after your tool connects. Enter an investigation name, choose Begin investigation, do one action in your tool, and choose Finish investigation. Stop & review stops the capture and opens the recording at the latest investigation, or the whole recording when there are none. Before review, the app saves copies of any file transfers; choose Stop saving files to skip that. Background traffic can overlap your action, so check the console itself to confirm a change."]),
+        new("Find and open recordings", ["Search Recordings by name, source or UTC date. The list shows the start time from standard recording filenames, or the file's modified time for other files. Filter by source; select a row to see its details, then choose Open selected, double-click or press Enter. Delete… moves the selected recording to the Recycle Bin after confirmation; notes and saved file copies are kept. An opened recording shows its source, first event time, and any gaps or storage errors.", "If a recording has gaps, a storage error or wasn't stopped normally, use View raw events to see everything that was saved.", "Use View source events from an investigation or transaction, or Show request event from a portable archive transaction. The back link above Raw events returns to your previous selection and filters."]),
+        new("Proxy recordings", ["Raw events shows every recorded event. For proxy recordings, commands are analyzed when the recording opens; Transactions lists them and offers Export command coverage. Raw events stays available when part of a connection can't be read. Older simulator recordings still show their overview, activity, raw events and file requests."]),
+        new("Portable JSON archives", ["Use Raw events, Transactions, and Activity & investigations. Notes and Export copy work on archives. Archives from a real console also offer Analyze traffic. In Recordings, Save as portable archive… saves the last stopped recording as an archive, if it is small enough."]),
+        new("File requests and saved copies", ["File requests in a proxy recording lists the file operations your tool asked for. Select a request and choose View in Saved files to see its saved copy. An upload or download selects the matching transfer when a copy exists. Back to file requests returns to the same page and selection.", "Choose Saved files in the top bar to browse recordings with saved copies. Select a transfer and choose a copy to see where it came from, its size and SHA-256, or to export it. Stopping a capture saves copies automatically, within size limits. From a recording, Save local copy saves a single request, and Scan for unsaved transfers tries the automatic pass again."]),
+        new("Storage", ["Recordings shows where recordings are stored. Settings → Open data folder opens it in Explorer. Choose default, portable or custom storage in Settings, save it, then restart. The location changes only after a restart, and existing files are not moved. Use Open file… to open a recording from an older location. Notes and saved files use the current location. Keep recordings and saved files private."]),
+        new("Command line", ["The CLI does everything this app does with saved recordings: list and open them, read activity, transactions, raw events and file requests, manage saved files and archive notes, and search the command reference. Live capture stays in this app.", "In a published folder, run XbdmBridge.Cli.exe next to this app. From a source checkout, use dotnet run --project src/XbdmBridge.Cli -c Release -- followed by a command. Run --help for every command and option.", "In a published folder the CLI uses this app's storage, the Active storage location in Settings, so it sees the same recordings. Use --root to choose another folder, or --root . for the current folder. Start with recordings, which prints each recording's full path, then pass a path to overview, activity, transactions or file-requests.", "Exports of private data need --confirm-private and never overwrite an existing file. The getting-started guide has examples."]),
+        new("Command knowledge", ["Select a transaction and choose Command knowledge to see its reviewed entry alongside the recording. Reference also has the complete command catalog. In the recording inspector, Return to selected request restores the contextual explanation after browsing."])
+    ];
+
+    public HelpView()
+    {
+        InitializeComponent();
+        VersionText.Text = AppVersion.Describe();
+        Topics.ItemsSource = GuideTopics;
+        Topics.SelectedIndex = 0;
+    }
+
+    private void TopicSelected(object sender, SelectionChangedEventArgs e)
+    {
+        if (Guide is null || Topics.SelectedItem is not HelpTopic topic) return;
+        var document = ResearchDocument.Create(this);
+        document.MaxPageWidth = 720;
+        ResearchDocument.Heading(document, topic.Title, 22);
+        foreach (var paragraph in topic.Paragraphs)
+            ResearchDocument.Paragraph(document, paragraph);
+        Guide.Document = document;
+    }
+}
