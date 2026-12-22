@@ -6,7 +6,7 @@ Record the traffic between an Xbox 360 tool and a console, then inspect each req
 
 For 64-bit Windows 10 or 11. The ZIP includes .NET. Verify the checksum and extract the entire folder before opening `XbdmBridge.App.exe`. The executables are unsigned, so Windows may show a warning.
 
-![Capture timeline with a local client connected, 18 recorded events, zero gaps and a selected response in hex and ASCII](docs/images/capture.jpg)
+![Capture timeline with a local client connected, 18 recorded events, zero gaps and a selected response in hex and ASCII](docs/images/capture.png)
 
 *Live capture with a loopback mock. Select an event to see the bytes the bridge received.*
 
@@ -16,7 +16,7 @@ For 64-bit Windows 10 or 11. The ZIP includes .NET. Verify the checksum and extr
 2. Choose **Help → Open practice recording**. The app opens a synthetic session without starting a listener.
 3. Open **Transactions** and select `dbgname`. The reply shows the fictional console name `PRACTICE-XBOX`. Choose **Show request event** to find the original bytes.
 
-![Practice recording with six transactions and the dbgname reply shown in the Details pane](docs/images/transactions.jpg)
+![Practice recording with six transactions and the dbgname reply shown in the Details pane](docs/images/transactions.png)
 
 ## Record a session
 
