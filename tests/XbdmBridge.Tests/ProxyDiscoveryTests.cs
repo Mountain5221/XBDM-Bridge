@@ -53,6 +53,29 @@ public sealed class ProxyDiscoveryTests
         Assert.Equal(1L, report.Commands.Single(c => c.Command == "notify").Complete);
     }
 
+    // Synthetic exchange in the documented shape; not a recording from a development kit.
+    [Fact]
+    public void DevelopmentKitStyleSessionDecodes()
+    {
+        using var mock = new Journal();
+        mock.Send(false, "201- connected\r\n"u8);
+        mock.Send(true, "consoletype\r\n"u8);
+        mock.Send(false, "200- devkit\r\n"u8);
+        mock.Send(true, "altaddr\r\n"u8);
+        mock.Send(false, "200- addr=0xc0a80115\r\n"u8);
+        mock.Send(true, "debugger connect port=0x1234 name=\"PC\" user=\"dev\"\r\n"u8);
+        mock.Send(false, "200- OK\r\n"u8);
+        mock.Send(true, "notify reconnectport=4660 reverse\r\n"u8);
+        mock.Send(false, "205- now a notification channel\r\nexecution started\r\n"u8);
+        var report = mock.Finish();
+        Assert.Equal(0, report.UnsupportedStreams);
+        Assert.Equal(1L, report.Notifications);
+        Assert.All(report.Commands, c => Assert.Equal((1L, 0L), (c.Complete, c.Errors)));
+        Assert.Equal(4, report.Commands.Count);
+        Assert.Contains("kind of console", CommandReference.Meaning("consoletype"));
+        Assert.Contains("title", CommandReference.Meaning("altaddr"));
+    }
+
     [Fact]
     public void UnknownBinaryDoesNotResynchronizeOnFakeStatusInPayload()
     {

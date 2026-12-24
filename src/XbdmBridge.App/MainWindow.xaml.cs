@@ -24,6 +24,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         _viewModel.TargetAddress = CaptureAddressPreference.Read();
+        _viewModel.SaveFileCopies = FileCopyPreference.Read();
         App.FinalizeCaptureBeforeExit = _viewModel.FinalizeBeforeExit;
         DataContext = _viewModel;
         _recordings = new RecordingsView(_viewModel.SnapshotSession);
@@ -80,6 +81,9 @@ public partial class MainWindow : Window
 
     private void RememberConsoleAddress(object sender, KeyboardFocusChangedEventArgs e) =>
         CaptureAddressPreference.Save(_viewModel.TargetAddress);
+
+    private void RememberFileCopies(object sender, RoutedEventArgs e) =>
+        FileCopyPreference.Save(_viewModel.SaveFileCopies);
 
     private async void StartListener(object sender, RoutedEventArgs e)
     {

@@ -52,6 +52,12 @@ internal sealed class LiveTrafficViewModel : INotifyPropertyChanged
         set => SetSetupInput(ref _maxConnections, value);
     }
 
+    private bool _saveFileCopies = true;
+    /// <summary>Whether stopping extracts copies of transferred files. Read when the capture stops, so it can
+    /// change while recording. The recording itself always keeps every relayed byte.</summary>
+    public bool SaveFileCopies { get => _saveFileCopies; set => Set(ref _saveFileCopies, value); }
+    public bool CanChangeFileCopies => !_isStopping;
+
     internal CaptureSetupField? InvalidSetupField { get; private set; }
     public string ConsoleSetupError => InvalidSetupField is CaptureSetupField.ConsoleAddress or CaptureSetupField.ConsolePort ? _setupError : "";
     public string ListenerSetupError => InvalidSetupField is CaptureSetupField.ListenerPort or CaptureSetupField.ConnectionLimit ? _setupError : "";
@@ -285,7 +291,7 @@ internal sealed class LiveTrafficViewModel : INotifyPropertyChanged
         _isStopping = true;
         // Start the stop before any notification: if a UI reaction to them fails, the recording is
         // still finished and the controls are restored when the stop completes.
-        _stopping = FinishStopAsync(server, retainFiles);
+        _stopping = FinishStopAsync(server, retainFiles, SaveFileCopies);
         HasLocalClient = false;
         Status = "Saving recording";
         Message = "Stopping and saving the recording…";
@@ -310,7 +316,7 @@ internal sealed class LiveTrafficViewModel : INotifyPropertyChanged
         }
     }
 
-    private async Task<string?> FinishStopAsync(CaptureProxy server, bool retainFiles)
+    private async Task<string?> FinishStopAsync(CaptureProxy server, bool retainFiles, bool saveFileCopies)
     {
         try
         {
@@ -333,7 +339,9 @@ internal sealed class LiveTrafficViewModel : INotifyPropertyChanged
                 _investigationName = "";
             }
             Refresh();
-            if (retainFiles && !_skipRetentionOnStop && usage.JournalPath is { } journal)
+            if (retainFiles && !saveFileCopies)
+                Message += " File copies were not saved.";
+            else if (retainFiles && !_skipRetentionOnStop && usage.JournalPath is { } journal)
             {
                 using var cancel = new CancellationTokenSource();
                 _fileRetention = cancel;
@@ -426,6 +434,7 @@ internal sealed class LiveTrafficViewModel : INotifyPropertyChanged
     private void NotifyLifecycle()
     {
         Changed(nameof(CanStart));
+        Changed(nameof(CanChangeFileCopies));
         Changed(nameof(IsRunning));
         Changed(nameof(ListenerEndpoint));
         Changed(nameof(ListenerHint));

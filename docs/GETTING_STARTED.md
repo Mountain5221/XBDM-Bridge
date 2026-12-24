@@ -8,7 +8,20 @@ Open **Help → Open practice recording**. This saves and opens a small made-up 
 
 In **Capture**, enter your console's IPv4 address and port, or a loopback mock for testing. **Start capture** connects only to the address shown. Setup problems appear beside the console or listener fields. When the app shows **Waiting for Xbox tool**, connect your tool to the **Local listener** address on `127.0.0.1`. The local port defaults to 730; use 0 to pick a free port, then copy the address after starting. **Local client connected** means your tool is connected to the app. A connected tool can change the real console.
 
-Wait a few seconds after your tool connects. Enter an investigation name, choose **Begin investigation**, do one action in your tool, and choose **Finish investigation**. **Stop & review** stops the capture and opens the recording in **Recordings → Activity & investigations**, at the latest investigation, or at **Whole recording** when there are none. Before review, the app saves copies of any file transfers; choose **Stop saving files** to skip that. Background traffic can overlap your action, so check the console itself to confirm a change.
+Wait a few seconds after your tool connects. Enter an investigation name, choose **Begin investigation**, do one action in your tool, and choose **Finish investigation**. **Stop & review** stops the capture and opens the recording in **Recordings → Activity & investigations**, at the latest investigation, or at **Whole recording** when there are none. Before review, the app saves copies of any file transfers; choose **Stop saving files** to end that early, or clear **Save copies of transferred files when capture stops** to skip it every time. Background traffic can overlap your action, so check the console itself to confirm a change.
+
+### Skip file copies
+
+Clear **Save copies of transferred files when capture stops** if you don't want copies in **Saved files**. You can change it before or during a capture, and the app remembers it. It only controls the extra copies: the recording still contains every transferred byte, so it doesn't get smaller, and large transfers still count toward the capture limits. To save a copy later, open the recording and use **Save local copy** or **Scan for unsaved transfers**.
+
+### Development kits
+
+Development kits use the same port as other Xbox 360 consoles, 730, so no special mode is needed. **This has not been tested on a real development kit.** Before you start:
+
+- Enter the kit's **debug** IP address. A kit has two addresses, and the game (title) address is not the one debug tools use. The debug address is in the kit's launcher under **Network Settings → Debug Configuration**.
+- The debug address must be a private IPv4 address (10.x, 172.16–31.x or 192.168.x).
+- Point your tool at `127.0.0.1` by address. The bridge relays TCP connections only, so finding consoles by name or by scanning the network does not go through it. Tools that can't use an address, or that connect to the kit directly, are not recorded.
+- If the kit is locked or needs a password, your tool still has to sign in. The bridge passes that exchange through and records it, but may not be able to decode what follows. Treat the recording as sensitive.
 
 ## Find and open recordings
 

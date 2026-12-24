@@ -48,6 +48,7 @@ try {
         'archive.json',
         'exports/session.json',
         'capture-address.txt',
+        'save-file-copies.txt',
         'error-logs/error-example.txt',
         'sample.xex',
         'src/XbdmBridge.Core/bin/sample.dll',

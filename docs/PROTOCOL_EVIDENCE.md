@@ -20,6 +20,7 @@ Start with the direction, connection and byte range in the raw events. Compare t
 | E-045 | File uploads | Compare requested, recorded and retained lengths. |
 | E-2026-12-04-clock | Clock queries and updates | Keep connection closure separate from the status. |
 | E-2026-12-04-rename | Rename requests | Check the reply before claiming success. |
+| E-2026-12-24-devkit | Console type and game (title) address queries | From reference documentation, header declarations and third-party source. Not observed on a development kit. |
 
 The historical delete example describes a simulated filesystem. The bridge does not run that simulator. Older recordings can contain synthetic events, which must remain distinguishable from upstream traffic.
 

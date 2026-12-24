@@ -16,6 +16,8 @@ public static class CommandReference
     [
         new("dmversion", "Ask for the debug monitor version", "None for query", "200 with version text", "Simulator returns fictional identity.", "E-025"),
         new("dbgname", "Ask for the console name", "None for query; other forms not covered here", "200 with name", "Simulator implements query, not name changes.", "E-025"),
+        new("consoletype", "Ask what kind of console this is", "None", "200 with a type name such as devkit, testkit or reviewerkit", "Modified consoles can report any type. The reply does not prove the hardware.", "E-2026-12-24-devkit"),
+        new("altaddr", "Ask for the console's game (title) network address", "None", "200 with addr = 32-bit IPv4 address, or error", "Development kits have separate debug and game addresses. Debug tools connect to the debug address, not this one.", "E-2026-12-24-devkit"),
         new("systime", "Ask for console system time", "None", "200 with high and low 32-bit clock fields, or error on hardware", "Simulator returns a deterministic listener-local value.", "E-2026-12-04-clock"),
         new("setsystime", "Set the console system time", "clockhi and clocklo = unsigned 32-bit values", "200 on accepted request; error for malformed arguments", "Simulator changes only its fictional clock; restart resets it. No host time changes.", "E-2026-12-04-clock"),
         new("drivelist", "List available storage drives", "None", "202 multiline list", "Simulator drives are fictional.", "E-026"),

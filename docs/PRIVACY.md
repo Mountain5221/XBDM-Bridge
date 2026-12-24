@@ -13,7 +13,7 @@ The journal stores both directions of traffic, including opaque bytes. It may co
 | `captures-local` under the research root | Journals, portable archives and practice recordings |
 | `captures-local/retained-downloads` | Saved uploads and downloads, including partial copies and metadata |
 | `data/session-annotations` | Notes associated with recordings |
-| `%LOCALAPPDATA%\XbdmBridge` | Saved capture address and error logs, even when using a custom research root |
+| `%LOCALAPPDATA%\XbdmBridge` | Saved capture address, file copy choice and error logs, even when using a custom research root |
 | `storage.local.json` beside the program | Storage choice, which can include a local path |
 
 The default research root is the checkout when running from source, otherwise `%LOCALAPPDATA%\XbdmBridge`. Settings can select portable or custom storage for the next launch. Switching folders leaves existing files in place.
@@ -26,7 +26,7 @@ Before reporting a bug, review the error text and share only a short, redacted e
 
 ## Export and cleanup
 
-Stopping capture can save copies of transferred files automatically. Treat those files as untrusted and never run them. An export creates another copy at the destination you select. CLI output, terminal logs and screenshots can also reveal sensitive information.
+Stopping capture can save copies of transferred files automatically. Turning that off skips the copies only; the journal still contains the file contents. Treat those files as untrusted and never run them. An export creates another copy at the destination you select. CLI output, terminal logs and screenshots can also reveal sensitive information.
 
 To remove local data, stop capture and close the app. Review the relevant recording, saved files, notes and exports separately before deleting them. Removing one recording does not guarantee that every related copy is gone. Check the Recycle Bin, earlier storage locations and backups as needed.
 

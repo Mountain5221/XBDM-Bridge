@@ -189,6 +189,46 @@ public sealed class LiveTrafficViewModelTests
     });
 
     [Fact]
+    public Task TurningOffFileCopiesKeepsTheRecordingButSavesNoCopies() => UiThread.Run(async () =>
+    {
+        using var folder = new TempFolder();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var token = timeout.Token;
+        string retained = folder.Combine("captures-local", "retained-downloads");
+        await using var running = await StartAgainstMock(folder);
+        var model = running.Model;
+        Assert.True(model.SaveFileCopies);
+        model.SaveFileCopies = false; // Allowed while recording; it is read when the capture stops.
+
+        using var client = new TcpClient();
+        await client.ConnectAsync(IPAddress.Loopback, int.Parse(model.ListenerEndpoint.Split(':')[1]), token);
+        using var console = await running.Mock.AcceptTcpClientAsync(token);
+        await Relay(console, client, "201- connected\r\n"u8.ToArray());
+        await Relay(client, console, "getfile name=\"HDD:\\demo.bin\"\r\n"u8.ToArray());
+        await Relay(console, client, [.. "203- binary response follows\r\n"u8, 4, 0, 0, 0, 1, 2, 3, 4]);
+
+        var changed = new List<string?>();
+        model.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        string? journal = await model.StopAsync();
+
+        Assert.NotNull(journal);
+        Assert.Equal("Recording saved. File copies were not saved.", model.Message);
+        Assert.Equal("Stopped", model.Status);
+        Assert.DoesNotContain(nameof(LiveTrafficViewModel.IsRetainingFiles), changed);
+        Assert.False(Directory.Exists(retained));
+        // The transfer is still in the recording, so a copy can be saved later.
+        Assert.Equal(1, XbdmBridge.Server.AutomaticFileRetention.Run(journal, retained, token).Saved);
+
+        async Task Relay(TcpClient from, TcpClient to, byte[] bytes)
+        {
+            await from.GetStream().WriteAsync(bytes, token);
+            var received = new byte[bytes.Length];
+            await to.GetStream().ReadExactlyAsync(received, token);
+            Assert.Equal(bytes, received);
+        }
+    });
+
+    [Fact]
     public Task ConcurrentStopsShareOneFinalization() => UiThread.Run(async () =>
     {
         using var folder = new TempFolder();
