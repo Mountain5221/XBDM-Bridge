@@ -38,7 +38,7 @@ All analysis reads stopped recordings and never touches the network.
 
 ## Retained files
 
-After a capture stops, `AutomaticFileRetention` can extract GETFILE downloads and SENDFILE uploads from the recording into `captures-local/retained-downloads`. Each artifact keeps its session, connection, remote path, direction, length, hash, source range and completeness. Partial transfers stay labeled partial. `RetainedFileCatalog` and `FileTransferExplorer` read these artifacts back. Payloads are untrusted, never executed, and leave the machine only through an explicit local export.
+After a capture stops, and unless the user turned file copies off, `AutomaticFileRetention` can extract GETFILE downloads and SENDFILE uploads from the recording into `captures-local/retained-downloads`. Each artifact keeps its session, connection, remote path, direction, length, hash, source range and completeness. Partial transfers stay labeled partial. `RetainedFileCatalog` and `FileTransferExplorer` read these artifacts back. Payloads are untrusted, never executed, and leave the machine only through an explicit local export.
 
 ## Desktop app
 
@@ -54,4 +54,4 @@ Long reads run off the UI thread with cancellation and stale-result guards. Note
 
 ## Local data
 
-The research root holds `references-local`, `captures-local`, `sessions-local`, `profiles-local` and `data`. When running from a checkout the default root is the repository folder; otherwise it is `%LOCALAPPDATA%\XbdmBridge`. The saved capture address and error records live in the same per-user folder. A checkout is recognized by `XbdmBridge.slnx`. These folders are ignored by Git and contain private evidence. Recordings, notes, paths and artifacts are treated as untrusted input, and console paths are never used as host paths.
+The research root holds `references-local`, `captures-local`, `sessions-local`, `profiles-local` and `data`. When running from a checkout the default root is the repository folder; otherwise it is `%LOCALAPPDATA%\XbdmBridge`. The saved capture address, file copy choice and error records live in the same per-user folder. A checkout is recognized by `XbdmBridge.slnx`. These folders are ignored by Git and contain private evidence. Recordings, notes, paths and artifacts are treated as untrusted input, and console paths are never used as host paths.

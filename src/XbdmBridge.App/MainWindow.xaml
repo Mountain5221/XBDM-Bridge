@@ -182,9 +182,11 @@
                                          ToolTip="Use 0 to assign a free port" />
                                 <TextBox Grid.Row="2" Grid.Column="4" x:Name="ConsoleAddress" Text="{Binding TargetAddress, UpdateSourceTrigger=PropertyChanged}"
                                          MaxLength="15" Style="{StaticResource CaptureInput}" LostKeyboardFocus="RememberConsoleAddress"
-                                         AutomationProperties.Name="Console IPv4 address" />
+                                         AutomationProperties.Name="Console IPv4 address"
+                                         ToolTip="On a development kit, use the debug IP address, not the game (title) IP address." />
                                 <TextBox Grid.Row="2" Grid.Column="6" x:Name="ConsolePort" Text="{Binding TargetPort, UpdateSourceTrigger=PropertyChanged}"
-                                         MaxLength="5" Style="{StaticResource CaptureInput}" AutomationProperties.Name="Console port" />
+                                         MaxLength="5" Style="{StaticResource CaptureInput}" AutomationProperties.Name="Console port"
+                                         ToolTip="Xbox 360 XBDM uses port 730, including on development kits." />
                                 <TextBox Grid.Row="2" Grid.Column="8" x:Name="ConnectionLimit" Text="{Binding MaxConnections, UpdateSourceTrigger=PropertyChanged}"
                                          MaxLength="2" Style="{StaticResource CaptureInput}" AutomationProperties.Name="Maximum connections"
                                          ToolTip="1–64 simultaneous loopback connections" />
@@ -225,6 +227,12 @@
                                     </TextBlock.Style>
                                 </TextBlock>
                             </Grid>
+                            <CheckBox x:Name="SaveFileCopiesInput" AutomationProperties.Name="Save copies of transferred files when capture stops"
+                                      MinHeight="0" Margin="0,8,0,0" HorizontalAlignment="Left"
+                                      IsChecked="{Binding SaveFileCopies}" IsEnabled="{Binding CanChangeFileCopies}" Click="RememberFileCopies"
+                                      ToolTip="Turn off to skip the Saved files copies. The recording still contains the transferred bytes, so you can save a copy later.">
+                                <TextBlock Text="Save copies of transferred files when capture stops" Margin="7,0,0,0" />
+                            </CheckBox>
                             <TextBlock x:Name="ConsoleSetupIssue" Text="{Binding ConsoleSetupError}" Style="{StaticResource InlineWarning}" />
                             <TextBlock x:Name="ListenerSetupIssue" Text="{Binding ListenerSetupError}" Style="{StaticResource InlineWarning}" />
                             <TextBlock x:Name="StartFailureMessage" Text="{Binding StartFailure}" Style="{StaticResource InlineWarning}" />

@@ -54,5 +54,6 @@ artifacts/
 *.json
 !/global.json
 capture-address.txt
+save-file-copies.txt
 error-logs/
 retained-downloads/
