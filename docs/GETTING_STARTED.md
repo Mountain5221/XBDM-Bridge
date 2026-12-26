@@ -33,7 +33,15 @@ Every recording has the same sections: **Overview**, **Activity & investigations
 
 Activity shows event counts, outcome counts and the requested operations for the selected investigation. Counts come from the recording; they don't confirm the console changed. Expand **Plain-text report (select and copy)** for the full report. Use **View source events** from Activity or a selected transaction, or **Show request event** from a portable archive transaction. The back link above Raw events returns to your previous selection and filters.
 
-In Transactions and Raw events, resize the details pane with the splitter or use **Hide details / Show details**. Portable archive notes are under **Local notes** in the details pane; select an event first. Unsaved notes are marked on the tab until you save or discard them. Select a transaction and choose **Command knowledge** to see its reference entry beside the recording. The pane says whether the request matches a reviewed exact pattern, a verb reference, or an unreviewed command. Search by command, purpose or evidence ID, or use **Browse all** to see the full catalog. **Return to selected request** goes back to the entry for your request. The **Reference** tab has the same catalog with a full-height list; **Clear search** shows all entries again.
+In Transactions and Raw events, resize the details pane with the splitter or use **Hide details / Show details**. Portable archive notes are under **Local notes** in the details pane; select an event first. Unsaved notes are marked on the tab until you save or discard them. Select a transaction and choose **Command knowledge** to see its reference entry beside the recording. The pane distinguishes exact reviewed patterns, reviewed request shapes, verb references and unreviewed commands. Search by command, purpose or evidence ID, or use **Browse all** to see the full catalog. **Return to selected request** goes back to the entry for your request. The **Reference** tab has the same catalog with a full-height list; **Clear search** shows all entries again.
+
+### XBDM and RPC plugins
+
+The reference covers 63 commands from one Xbox 360 XBDM build. Other builds can differ. Search for `consolefeatures` to compare the native capability query with JRPC2 operations. Search for `JRPC2 type=13` to find the kernel build query. A reviewed request shape identifies the operation from the version, type and argument structure. If the preview is incomplete or ambiguous, the app shows the general verb reference.
+
+XDRPC includes JRPC2 and can add a separate `rpc` command. A reference entry explains the request even when Bridge cannot decode the binary transfer that follows. Use **Raw events** to inspect the recorded bytes. A reply alone cannot establish what ran on the console.
+
+The older JRPC build reviewed here uses a separate TCP listener on port 1409. Direct connections to it bypass a bridge configured for XBDM on port 730. The reviewed RPC and XRPC builds use memory buffers. Ordinary memory requests alone cannot identify either plugin.
 
 ## Recordings, archives and saved files
 

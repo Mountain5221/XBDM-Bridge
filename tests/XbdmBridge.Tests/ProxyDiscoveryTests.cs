@@ -112,6 +112,21 @@ public sealed class ProxyDiscoveryTests
     }
 
     [Fact]
+    public void RpcReferenceDoesNotTurnAnUnknownBinaryExchangeIntoAParsedCall()
+    {
+        using var mock = new Journal();
+        mock.Send(false, "201- connected\r\n"u8);
+        mock.Send(true, "rpc version=4\r\n"u8);
+        mock.Send(false, "204- send binary data\r\n"u8);
+        mock.Send(true, [0, 1, 2, 3]);
+        var report = mock.Finish();
+        Assert.Equal(1, report.UnsupportedStreams);
+        var row = Assert.Single(ProxyDiscovery.Inspect(mock.Path).Rows);
+        Assert.Equal("Unresolved: unsupported framing", row.Outcome);
+        Assert.Contains("XDRPC", CommandReference.FindForProxyRequest(row.Command, row.RequestPreview, row.RequestBytes)!.Meaning);
+    }
+
+    [Fact]
     public void UnknownBinaryDoesNotResynchronizeOnFakeStatusInPayload()
     {
         using var mock = new Journal();

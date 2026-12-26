@@ -57,7 +57,7 @@ cd C:\Tools\XbdmBridge
 ## Help
 
 - **Help** in the app has guide topics and the practice recording.
-- **Reference** in the app has the command catalog.
+- **Reference** in the app covers the reviewed XBDM commands, JRPC2 operations and XDRPC's `rpc` command.
 - [GETTING_STARTED.md](GETTING_STARTED.md) in this folder is the full guide, including every command-line example.
 
 ## License

@@ -261,6 +261,10 @@ public sealed class CliCommandTests : IDisposable
         var explain = Run("explain", "dmversion");
         Assert.Equal(0, explain.Code);
         Assert.Contains("Expected shape:", explain.Out);
+        Assert.Contains("XDRPC", Run("commands", "rpc").Out);
+        Assert.Contains("Reviewed request shape: JRPC2 ver=2 type=13",
+            Run("explain", "consolefeatures ver=2 type=13 params=\"A\\0\\A\\4\\\"").Out);
+        Assert.Contains("DEBUGGING", Run("explain", "consolefeatures").Out);
     }
 
     [Fact]

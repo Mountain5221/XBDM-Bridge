@@ -66,7 +66,7 @@ internal static class CliCommands
         new("timeline", "timeline ARCHIVE [--transactions] [--search TEXT] [--connection PREFIX] [--skip N] [--take N]",
             "Browse a portable archive's events or transactions, including local notes.", "Cannot open archive", Timeline),
         new("commands", "commands [QUERY]",
-            "Search the XBDM command reference.", "Cannot search commands", Commands),
+            "Search the XBDM and RPC extension reference.", "Cannot search commands", Commands),
         new("explain", "explain REQUEST_LINE",
             "Explain one XBDM request line from the command reference.", "Cannot explain request", Explain),
         new("file-requests", "file-requests RECORDING [--skip N] [--search TEXT]",
@@ -273,8 +273,9 @@ internal static class CliCommands
     {
         var a = CliArguments.Parse(args, 0, 1);
         var matches = CommandReference.Search(a.Positional.Count == 1 ? a.Positional[0] : null);
-        foreach (var command in matches) c.Line($"{command.Key}: {command.Meaning}");
-        c.Line($"{matches.Count:N0} matching command{(matches.Count == 1 ? "" : "s")}. Use explain REQUEST_LINE for details.");
+        foreach (var command in matches)
+            c.Line(command.ExactRequest is null ? $"{command.Key}: {command.Meaning}" : $"{command.Key} · {command.MatchLabel}");
+        c.Line($"{matches.Count:N0} matching {(matches.Count == 1 ? "entry" : "entries")}. Use explain REQUEST_LINE for details.");
         return 0;
     }
 
