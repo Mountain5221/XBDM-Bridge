@@ -199,6 +199,7 @@ public static class FileTransferExplorer
         if (!request.Verb.Equals(verb, StringComparison.OrdinalIgnoreCase) ||
             !XbdmArguments.TryParse(request.Arguments, out var args) ||
             !args.TryGetValue("name", out var name) || string.IsNullOrWhiteSpace(name)) return null;
+        if (verb == "delete" && args.Count == 2 && args.HasFlag("dir")) return name;
         if (verb == "sendfile" ? args.Count != 2 || !args.TryGetUInt32("length", out _) :
             verb == "rename" ? args.Count != 2 || !args.TryGetValue("newname", out var destination) || string.IsNullOrWhiteSpace(destination) : args.Count != 1)
             return null;

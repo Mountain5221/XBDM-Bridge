@@ -639,6 +639,52 @@ public sealed class ProxyDiscoveryTests
     }
 
     [Fact]
+    public void FolderDeletionShowsTheRecordedPathInFileRequestsOnly()
+    {
+        using var mock = new Journal();
+        mock.Send(false, "201- connected\r\n"u8);
+        mock.Send(true, "delete name=\"Hdd:\\Test Folder\" dir\r\n"u8);
+        mock.Send(false, "200- OK\r\n"u8);
+        mock.Send(true, "DELETE DIR name=Hdd:\\Demo\r\n"u8);
+        mock.Send(false, "402- not found\r\n"u8);
+        mock.Close();
+
+        var page = FileTransferExplorer.BrowseLifecycle(mock.Path);
+        Assert.Collection(page.Rows,
+            row =>
+            {
+                Assert.Equal("Hdd:\\Test Folder", row.RemotePath);
+                Assert.Equal(row.RemotePath, row.PathLabel);
+                Assert.Equal(200, row.Status);
+            },
+            row =>
+            {
+                Assert.Equal("Hdd:\\Demo", row.PathLabel);
+                Assert.Equal(402, row.Status);
+            });
+        Assert.All(page.Rows, row => Assert.False(row.CanRetain));
+        Assert.Empty(FileTransferExplorer.Browse(mock.Path).Rows);
+    }
+
+    [Theory]
+    [InlineData("dir=1")]
+    [InlineData("dir dir")]
+    [InlineData("dir extra")]
+    [InlineData("other")]
+    public void AmbiguousDeleteArgumentsDoNotSupplyAPath(string arguments)
+    {
+        using var mock = new Journal();
+        mock.Send(false, "201- connected\r\n"u8);
+        mock.Send(true, Encoding.ASCII.GetBytes($"delete name=Hdd:\\Demo {arguments}\r\n"));
+        mock.Send(false, "400- error\r\n"u8);
+        mock.Close();
+
+        var row = Assert.Single(FileTransferExplorer.BrowseLifecycle(mock.Path).Rows);
+        Assert.Null(row.RemotePath);
+        Assert.False(row.CanRetain);
+    }
+
+    [Fact]
     public void UploadRetentionPreservesPayloadAfterObservedDeleteAndResumesDecoding()
     {
         using var mock = new Journal();
