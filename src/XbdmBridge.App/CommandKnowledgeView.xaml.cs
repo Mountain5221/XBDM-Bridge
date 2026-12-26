@@ -53,12 +53,7 @@ public partial class CommandKnowledgeView : UserControl
         KnowledgeResults.ItemsSource = null;
         SetListVisible(false);
         ReturnButton.Visibility = Visibility.Collapsed;
-        var match = _requestExplanation switch
-        {
-            null => "Unreviewed command",
-            { ExactRequest: not null } => "Exact reviewed pattern",
-            _ => "Verb reference"
-        };
+        var match = _requestExplanation?.MatchLabel ?? "Unreviewed command";
         KnowledgeStatus.Text = $"Request #{_requestSequence:N0} · {match}" +
             (_requestExplanation is null ? "" : $" · {_requestExplanation.Verb}");
         RenderDetail(_requestExplanation, "Use the source events to inspect this exchange.");
@@ -136,7 +131,9 @@ public partial class CommandKnowledgeView : UserControl
         else
         {
             ResearchDocument.Heading(document, explanation.Verb, 22);
-            ResearchDocument.Paragraph(document, explanation.ExactRequest is null ? "Verb reference" : "Exact reviewed pattern");
+            ResearchDocument.Paragraph(document, explanation.MatchLabel);
+            if (explanation.RequestPattern is { } pattern)
+                ResearchDocument.Paragraph(document, pattern);
             ResearchDocument.Heading(document, explanation.Meaning, 17);
             ResearchDocument.Field(document, "Arguments", explanation.Arguments);
             ResearchDocument.Field(document, "Expected shape", explanation.Reply);

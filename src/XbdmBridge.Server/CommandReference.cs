@@ -5,8 +5,13 @@ public sealed record CommandExplanation(string Verb, string Meaning, string Argu
     string Reply, string Limits, string Evidence)
 {
     public string? ExactRequest { get; init; }
-    public string Key => ExactRequest is null ? Verb : Verb + " · " + Meaning;
+    public string? RequestPattern { get; init; }
+    public string MatchLabel => ExactRequest is not null ? "Exact reviewed pattern" :
+        RequestPattern is not null ? "Reviewed request shape" : "Verb reference";
+    public string Key => RequestPattern is not null ? Verb + " · " + RequestPattern :
+        ExactRequest is null ? Verb : Verb + " · " + Meaning;
     public string Describe() => $"{Meaning}\nArguments: {Arguments}\nExpected shape: {Reply}\nLimits: {Limits}\nEvidence: {Evidence} (repository docs/PROTOCOL_EVIDENCE.md)." +
+        (RequestPattern is null ? "" : "\nReviewed request shape: " + RequestPattern) +
         (ExactRequest is null ? "" : "\nReviewed exact request: " + ExactRequest);
 }
 
@@ -28,7 +33,8 @@ public static class CommandReference
         new("dirlist", "List files in a directory", "name = console directory path", "202 multiline list", "Virtual paths are not host paths.", "E-027"),
         new("getfileattributes", "Ask for file size and attributes", "name = console path", "202 multiline attributes or error", "Metadata is not file contents.", "E-027"),
         new("drivefreespace", "Ask how much storage is available", "name = console drive/directory", "202 multiline capacity fields", "Simulator capacity is fictional.", "E-027"),
-        new("getfile", "Request a file download", "name = console path", "203, length prefix and payload", "Check retained length and outcome; a status alone is not proof of a complete file.", "E-028"),
+        new("getfile", "Request a file download", "name = console path", "203, length prefix and payload",
+            "Check retained length and outcome. JRPC2 and XDRPC can intercept this request and deny selected downloads.", "E-028, JRPC2-v2"),
         new("sendfile", "Request a file upload", "name = console path; length = declared bytes", "204 readiness, incoming bytes, terminal status", "Readiness is not completion. Simulator writes require core and disk recording opt-in.", "E-045"),
         new("rename", "Request a file rename", "name = original console path; newname = destination console path", "Simulator returns 200 or error", "Only existing overlay files on the same virtual drive; no overwrite of another file or seed data. Retained evidence stays unchanged.", "E-2026-12-04-rename"),
         new("delete", "Request removal of a file", "name = console path", "Simulator returns 200 or error", "Only virtual overlay files can be deleted in simulator; retained evidence is separate.", "Historical simulator implementation"),
@@ -40,14 +46,95 @@ public static class CommandReference
         new("getcontext", "Read supported thread register groups", "Thread identifier and register group", "See scalar register contract", "Vector contexts and register editing are unsupported.", "E-040, E-041"),
         new("screenshot", "Request an image of the screen", "None for built-in request", "203 with command-specific metadata and payload", "Simulator returns a generated test image, not real video.", "E-031, E-032"),
         new("bye", "Request closure of the connection", "None", "Status followed by closure", "Check recorded close event.", "E-031"),
-        new("consolefeatures", "Extension request; exact purpose depends on arguments", "Extension-specific fields; not decoded here", "Unknown for an arbitrary request", "Some reviewed fixtures exist; do not infer a specific function from the verb.", "E-012–E-022")
+        new("break", "Manage breakpoints or request an immediate break", "Execution or data breakpoint options, a clear request, or an immediate break",
+            "Status or error", "A reply alone does not show that a breakpoint fired.", "XBDM-63"),
+        new("continue", "Continue a stopped thread", "Thread ID and optional exception flag",
+            "Status or error", "The exception flag affects how the stop is handled.", "XBDM-63"),
+        new("debugger", "Attach or detach a debugger", "Connect or disconnect, with optional port, name, user and override fields",
+            "Status or error", "Debugger state can change independently of this connection.", "XBDM-63"),
+        new("drivemap", "Change visibility of internal drives", "The internal flag selects the internal drive map",
+            "Status", "The visible drive list depends on the monitor configuration.", "XBDM-63"),
+        new("dumpmode", "Change crash dump settings", "Mode flag such as smart, enabled or disabled",
+            "Status, sometimes with a mode name", "A successful reply alone does not establish a new setting.", "XBDM-63"),
+        new("dvdeject", "Request a DVD tray change", "Optional eject setting",
+            "Status", "A reply cannot confirm physical tray movement.", "XBDM-63"),
+        new("getconsoleid", "Ask for the console identifier", "None",
+            "200 with consoleid or an error", "Treat identifiers as private. A reported ID may be synthetic.", "XBDM-63"),
+        new("getcpukey", "Request CPU-key information from XBDM", "None",
+            "200 with hexadecimal text or an error", "Sensitive data. Keep the reply private. JRPC2 has a separate query under consolefeatures.", "XBDM-63"),
+        new("getpid", "Ask for the debug process identifier", "None",
+            "200 with pid or an error", "The monitor can supply its own identifier.", "XBDM-63"),
+        new("help", "List command names exposed by the monitor", "None",
+            "202 multiline list", "Plugins can replace handlers. The list depends on the build.", "XBDM-63"),
+        new("hwinfo", "Ask for hardware details", "None",
+            "Status with hardware text, potentially spanning several lines", "The reviewed handler returns success with embedded line breaks. Inspect raw events for the full text.", "XBDM-63"),
+        new("isdebugger", "Check debugger attachment", "None",
+            "Status, possibly with debugger details", "The reviewed monitor can report an attached debugger through an already-exists error.", "XBDM-63"),
+        new("isstopped", "Check why a thread stopped", "Thread ID",
+            "Status with a stop reason or an error", "This describes one thread at the time of the reply.", "XBDM-63"),
+        new("khoungdm", "Request a fatal error display", "None in the reviewed build",
+            "The connection may end without a reply", "Build-specific and disruptive. The handler requests fatal error 69.", "XBDM-63"),
+        new("magicboot", "Request a reboot or title launch", "Boot flags, optional title, directory and command line",
+            "Status or connection closure", "Check subsequent events for evidence of a restart.", "XBDM-63"),
+        new("mkdir", "Request creation of a directory", "Name of the console directory",
+            "Status or error", "The console path is evidence only.", "XBDM-63"),
+        new("modsections", "List sections of a loaded module", "Module name",
+            "202 multiline section list or an error", "The list describes the selected module at the time of the request.", "XBDM-63"),
+        new("nostopon", "Disable selected debugger stop conditions", "Event flags or all",
+            "Status or error", "Changes future stop behavior. It does not resume a stopped thread.", "XBDM-63"),
+        new("notify", "Request a notification channel", "Reconnect port and build-specific flags",
+            "Status or a 205 notification transition", "A separate connection can carry notifications outside the bridge.", "XBDM-63"),
+        new("notifyat", "Manage a notification connection", "Port and drop flag in the reviewed handler",
+            "Status or error", "The reviewed build supports dropping an existing channel.", "XBDM-63"),
+        new("objlist", "Request an object listing", "None",
+            "Status", "The reviewed handler returns success with the listing code disabled.", "XBDM-63"),
+        new("resume", "Resume a suspended thread", "Thread ID",
+            "Status or error", "A thread can remain suspended after one resume request.", "XBDM-63"),
+        new("sendvfile", "Request a multi-file upload", "File count and a binary transfer",
+            "204 readiness followed by command-specific data and a result", "Bridge does not decode this framing or retain the individual files.", "XBDM-63"),
+        new("setcolor", "Change the console color reported to tools", "Color name",
+            "Status", "This is a monitor setting. It can affect reported capabilities.", "XBDM-63"),
+        new("setcontext", "Request changes to a thread's registers", "Thread ID and named register values",
+            "Status or error", "Register availability varies. Compare with a later context read.", "XBDM-63"),
+        new("setfileattributes", "Request changes to file attributes or timestamps", "Console path and selected attribute or time fields",
+            "Status or error", "Compare with a later attribute query.", "XBDM-63"),
+        new("shutdown", "Request console shutdown", "None",
+            "The connection may end without a final status", "A disconnect alone cannot establish why the console stopped responding.", "XBDM-63"),
+        new("spew", "Send text to the debug output", "Request text",
+            "Status", "The reviewed handler prints the request. Debug output can contain private information.", "XBDM-63"),
+        new("stopon", "Enable selected debugger stop conditions", "Event flags or all",
+            "Status or error", "This changes future stop behavior. It does not itself report a stop.", "XBDM-63"),
+        new("suspend", "Suspend a thread", "Thread ID",
+            "Status or error", "This targets one thread. Check its later state.", "XBDM-63"),
+        new("systeminfo", "Ask for system configuration details", "None",
+            "202 multiline system information", "Reported fields depend on the monitor build.", "XBDM-63"),
+        new("threadex", "List thread IDs in extended format", "None",
+            "202 multiline list of hexadecimal IDs", "The reviewed build formats IDs as eight hexadecimal digits per line.", "XBDM-63"),
+        new("walkmem", "List mapped virtual memory ranges", "None",
+            "202 multiline ranges with protection information", "A mapping alone does not establish that a read succeeded.", "XBDM-63"),
+        new("whomadethis", "Ask for the monitor's author credit", "None",
+            "200 with attribution text", "Build-specific text cannot authenticate a plugin.", "XBDM-63"),
+        new("xbeinfo", "Ask for executable information", "Running title or named executable, with an optional on-disk flag",
+            "202 multiline executable metadata or an error", "The historical verb name is also used for Xbox 360 titles.", "XBDM-63"),
+        new("xexfield", "Ask for an executable header field", "Module name and field identifier",
+            "202 multiline field information or an error", "Field support and returned values vary by build.", "XBDM-63"),
+        new("consolefeatures", "Query XBDM capabilities or use an extension. The meaning depends on arguments.",
+            "No arguments for the native query. JRPC2 and XDRPC also use this verb for versioned requests and result checks.",
+            "The native query returns 200 with DEBUGGING and sometimes 1GB_RAM. Extension replies vary.",
+            "A bare query can reach the original handler even with JRPC2 installed. An unfamiliar argument form identifies no specific operation.",
+            "XBDM-63, JRPC2-v2, E-012–E-022"),
+        new("rpc", "Request a remote procedure call through XDRPC",
+            "The reviewed handler checks version 4, a system or title context and a buffer size. Processor and thread name are optional.",
+            "204 with a buffer address can precede binary input and a 203 binary reply. A version error can appear in a 200 reply.",
+            "Bridge stops decoding unsupported binary framing. The verb alone cannot establish the plugin, called function or result. JRPC2 uses consolefeatures.",
+            "XDRPC-v4")
     ];
     private static readonly Dictionary<string, CommandExplanation> ByVerb =
         Entries.ToDictionary(entry => entry.Verb, StringComparer.OrdinalIgnoreCase);
 
-    // Reviewed exact fixture strings only; no general extension dispatch or RPC inference.
+    // Exact historical fixtures take precedence over source-backed request shapes.
     private static CommandExplanation Variant(string exact, string meaning, string reply, string limits, string evidence) =>
-        new("consolefeatures", meaning, "Reviewed exact argument pattern only", "Reviewed synthetic 200 response: " + reply, limits, evidence)
+        new("consolefeatures", meaning, "Reviewed exact JRPC2 argument pattern only", "Reviewed synthetic 200 response: " + reply, limits, evidence)
         { ExactRequest = exact };
 
     private static readonly CommandExplanation[] Variants =
@@ -65,7 +152,7 @@ public static class CommandReference
         Variants.ToDictionary(entry => entry.ExactRequest!, StringComparer.Ordinal);
 
     public static IReadOnlyList<CommandExplanation> All { get; } =
-        Array.AsReadOnly(Entries.Concat(Variants).ToArray());
+        Array.AsReadOnly(Entries.Concat(Variants).Concat(Jrpc2Reference.Entries).ToArray());
 
     public static IReadOnlyList<CommandExplanation> Search(string? query)
     {
@@ -78,11 +165,11 @@ public static class CommandReference
     {
         if (string.IsNullOrWhiteSpace(line)) return null;
         if (ByExact.TryGetValue(line, out var variant)) return variant;
-        var trimmed = line.AsSpan();
-        while (!trimmed.IsEmpty && trimmed[0] is ' ' or '\t') trimmed = trimmed[1..];
-        var split = trimmed.IndexOfAny(' ', '\t');
-        var verb = split < 0 ? trimmed : trimmed[..split];
-        return verb.Length <= 64 && ByVerb.TryGetValue(verb.ToString(), out var entry) ? entry : null;
+        var (verb, arguments) = XbdmArguments.SplitCommand(line);
+        if (verb.Length > 64 || !ByVerb.TryGetValue(verb, out var entry)) return null;
+        return entry.Verb == "consolefeatures" && arguments.Length != 0
+            ? Jrpc2Reference.Find(arguments) ?? entry
+            : entry;
     }
 
     public static CommandExplanation? FindForProxyRequest(string verb, string preview, int requestBytes)

@@ -5,21 +5,22 @@ namespace XbdmBridge.Server;
 /// <summary>Strict bounded XBDM subset. Original request text is retained separately.</summary>
 internal sealed class XbdmArguments
 {
-    private readonly Dictionary<string, string?> _values = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (string? Value, bool Quoted)> _values = new(StringComparer.OrdinalIgnoreCase);
     public int Count => _values.Count;
 
     public bool TryGetValue(string key, out string value)
     {
-        if (_values.TryGetValue(key, out var stored) && stored is not null)
+        if (_values.TryGetValue(key, out var stored) && stored.Value is not null)
         {
-            value = stored;
+            value = stored.Value;
             return true;
         }
         value = "";
         return false;
     }
 
-    public bool HasFlag(string key) => _values.TryGetValue(key, out var value) && value is null;
+    public bool HasFlag(string key) => _values.TryGetValue(key, out var value) && value.Value is null;
+    public bool IsQuoted(string key) => _values.TryGetValue(key, out var value) && value.Quoted;
 
     internal static (string Verb, string Arguments) SplitCommand(string line)
     {
@@ -46,6 +47,7 @@ internal sealed class XbdmArguments
             if (i == start || i - start > 64 || result.Count == 64) return false;
             string name = text[start..i];
             string? value = null;
+            bool quoted = false;
             if (i < text.Length && text[i] == '=')
             {
                 i++;
@@ -53,6 +55,7 @@ internal sealed class XbdmArguments
                 var builder = new StringBuilder();
                 if (text[i] == '"')
                 {
+                    quoted = true;
                     i++;
                     bool closed = false;
                     while (i < text.Length)
@@ -86,7 +89,7 @@ internal sealed class XbdmArguments
                 value = builder.ToString();
             }
             if (i < text.Length && !Space(text[i])) return false;
-            if (!result._values.TryAdd(name, value)) return false;
+            if (!result._values.TryAdd(name, (value, quoted))) return false;
         }
         return true;
     }
