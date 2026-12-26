@@ -12,6 +12,7 @@ public sealed class CaptureProxy : IAsyncDisposable
     private readonly TcpListener _listener;
     private readonly IPEndPoint _target;
     private readonly TransportLimits _limits;
+    private readonly string? _journalDirectory;
     private readonly CancellationTokenSource _stop = new();
     private readonly ConcurrentDictionary<ConnectionId, Task> _connections = new();
     private Task? _accept;
@@ -32,7 +33,8 @@ public sealed class CaptureProxy : IAsyncDisposable
         if (_limits.CaptureBytes > SessionArchive.MaxRawBytes)
             throw new ArgumentOutOfRangeException(nameof(limits), "Capture must fit the local archive limit.");
         _listener = new TcpListener(IPAddress.Loopback, local.Port);
-        Capture = new ResearchCapture(_limits, journalDirectory);
+        _journalDirectory = journalDirectory;
+        Capture = new ResearchCapture(_limits);
     }
 
     public static bool IsAllowedTarget(IPAddress address)
@@ -62,8 +64,9 @@ public sealed class CaptureProxy : IAsyncDisposable
                 error = "Proxy target cannot be its own listening port.";
                 return false;
             }
-            if (!Capture.Event(default, "proxy-session", detail:
-                "Observation-only relay; raw events are source-received bytes. Forward events record actual socket sends. Private real-console data."))
+            // A failed bind must never create a recording. Start accepting clients only
+            // after the journal contains its session event.
+            if (!Capture.StartProxySession(_journalDirectory))
             {
                 _listener.Stop();
                 error = Capture.Usage.StorageError ?? "Unable to record proxy session.";
@@ -73,7 +76,12 @@ public sealed class CaptureProxy : IAsyncDisposable
             error = null;
             return true;
         }
-        catch (SocketException ex) { error = ex.Message; return false; }
+        catch (Exception ex) when (ex is SocketException || ExpectedFailures.IsLocalDataOrUnsupportedPath(ex))
+        {
+            _listener.Stop();
+            error = ex.Message;
+            return false;
+        }
     }
 
     private async Task AcceptAsync()

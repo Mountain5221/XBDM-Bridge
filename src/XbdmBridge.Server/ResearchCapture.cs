@@ -18,8 +18,8 @@ public sealed class ResearchCapture
     private readonly Queue<CaptureEntry> _recent = new();
     private const int RecentLimit = 512;
     private readonly Stopwatch _clock = Stopwatch.StartNew();
-    private readonly int _byteLimit, _eventLimit;
-    private readonly ProxyCaptureJournal? _journal;
+    private int _byteLimit, _eventLimit;
+    private ProxyCaptureJournal? _journal;
     private int _bytes, _count;
     private long _lost;
     private ActionMarkerId? _action;
@@ -28,16 +28,26 @@ public sealed class ResearchCapture
 
     internal ResearchCapture(TransportLimits limits, string? journalDirectory = null, bool simulator = false)
     {
-        if (journalDirectory is not null)
+        _byteLimit = limits.CaptureBytes;
+        _eventLimit = limits.CaptureEvents;
+        if (journalDirectory is not null) OpenJournal(journalDirectory, simulator);
+    }
+
+    private void OpenJournal(string directory, bool simulator)
+    {
+        _journal = new ProxyCaptureJournal(directory, Session, simulator);
+        _byteLimit = ProxyCaptureJournal.RawLimit;
+        _eventLimit = ProxyCaptureJournal.EventLimit;
+    }
+
+    internal bool StartProxySession(string? directory)
+    {
+        lock (_gate)
         {
-            _journal = new ProxyCaptureJournal(journalDirectory, Session, simulator);
-            _byteLimit = ProxyCaptureJournal.RawLimit;
-            _eventLimit = ProxyCaptureJournal.EventLimit;
-        }
-        else
-        {
-            _byteLimit = limits.CaptureBytes;
-            _eventLimit = limits.CaptureEvents;
+            if (_journal is not null || _count != 0 || _lost != 0) return false;
+            if (directory is not null) OpenJournal(directory, simulator: false);
+            return Event(default, "proxy-session", detail:
+                "Observation-only relay; raw events are source-received bytes. Forward events record actual socket sends. Private real-console data.");
         }
     }
 

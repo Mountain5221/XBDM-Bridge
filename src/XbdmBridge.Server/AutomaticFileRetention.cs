@@ -23,7 +23,7 @@ public static class AutomaticFileRetention
 
     public static AutomaticRetentionReport Run(string path, string directory, CancellationToken cancellation = default)
     {
-        int saved = 0, existing = 0, unsupported = 0, failed = 0, attempted = 0;
+        int saved = 0, existing = 0, unsupported = 0, failed = 0;
         int? streams = null;
         bool limited = false;
         string? notice = null;
@@ -64,20 +64,49 @@ public static class AutomaticFileRetention
                 notice = $"{catalog.InvalidArtifacts} invalid artifacts excluded; only validated occurrences are recognized.";
             var known = catalog.Rows.Where(row => row.Session == page.Journal.Session && row.Mode == page.Mode)
                 .Select(row => (row.RequestSequence, row.RequestOffset, row.Direction)).ToHashSet();
-            // Bounded first page; explicit per-row retention is available beyond it.
-            limited = page.MatchingCount > page.Rows.Count;
-            foreach (var row in page.Rows)
+            var candidates = new List<FileTransferRow>(MaxNewAttempts);
+            void Consider(FileTransferRow row)
             {
                 token.ThrowIfCancellationRequested();
-                if (!row.CanRetain) { unsupported++; continue; }
+                if (limited) return;
+                if (!row.CanRetain) { unsupported++; return; }
                 var key = (row.RequestSequence, row.RequestOffset, row.Command == "getfile" ? "Download" : "Upload");
-                if (known.Contains(key)) { existing++; continue; }
-                if (attempted >= MaxNewAttempts) { limited = true; break; }
-                attempted++;
+                if (known.Contains(key)) { existing++; return; }
+                if (candidates.Count == MaxNewAttempts) { limited = true; return; }
+                known.Add(key);
+                candidates.Add(row);
+            }
+
+            foreach (var row in page.Rows) Consider(row);
+            if (!limited && page.MatchingCount > page.Rows.Count && page.Mode == "proxy")
+            {
+                // A browse page scans the entire journal. Stream the remaining rows
+                // once instead of rescanning the journal for each UI page.
+                long seen = 0;
+                var report = ProxyDiscovery.ObserveFileTransfers(path, row =>
+                {
+                    if (++seen > page.Rows.Count && !limited) Consider(FileTransferExplorer.FromProxy(row));
+                }, token);
+                if (report.Journal != page.Journal || seen != page.MatchingCount)
+                    throw new InvalidDataException("Recording changed during the file scan.");
+            }
+            else if (page.Mode == "simulator")
+            {
+                while (!limited && page.Skip + page.Rows.Count < page.MatchingCount)
+                {
+                    var next = FileTransferExplorer.Browse(path, page.Skip + page.Rows.Count, token);
+                    if (next.Journal != page.Journal || next.MatchingCount != page.MatchingCount || next.Rows.Count == 0)
+                        throw new InvalidDataException("Recording changed during the file scan.");
+                    page = next;
+                    foreach (var row in page.Rows) Consider(row);
+                }
+            }
+            foreach (var row in candidates)
+            {
+                token.ThrowIfCancellationRequested();
                 try
                 {
-                    FileTransferExplorer.Retain(path, page, row, directory, token);
-                    known.Add(key);
+                    FileTransferExplorer.RetainUnderLease(path, row, directory, token);
                     saved++;
                 }
                 catch (Exception ex) when (ExpectedFailures.IsLocalData(ex))

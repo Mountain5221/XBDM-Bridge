@@ -74,7 +74,7 @@ internal static class CliCommands
         new("save-file", "save-file RECORDING REQUEST_SEQUENCE [REQUEST_OFFSET]",
             "Save one download or upload privately, unless a saved copy already exists.", "Cannot save file", SaveFile),
         new("retain-all", "retain-all RECORDING",
-            "Save copies of all file transfers in a stopped recording, as Stop does.", "Cannot save files", RetainAll),
+            "Scan a stopped recording for unsaved transfers. Failed, canceled or limited scans exit 1.", "Cannot save files", RetainAll),
         new("retained-files", "retained-files [--detail]",
             "List saved file copies in captures-local/retained-downloads.", "Cannot list saved files", RetainedFiles),
         new("export-retained", "export-retained ARTIFACT_ID DESTINATION.bin --confirm-private",
@@ -358,8 +358,9 @@ internal static class CliCommands
                 return 1;
             }
         }
-        c.Line(AutomaticFileRetention.Run(path, c.RetainedDirectory, c.Cancellation).Describe());
-        return 0;
+        var report = AutomaticFileRetention.Run(path, c.RetainedDirectory, c.Cancellation);
+        c.Line(report.Describe());
+        return report.Failed > 0 || report.Canceled || report.Limited ? 1 : 0;
     }
 
     private static int RetainedFiles(CliContext c, IReadOnlyList<string> args)

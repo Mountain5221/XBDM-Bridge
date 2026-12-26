@@ -310,6 +310,26 @@ public sealed class CliCommandTests : IDisposable
     }
 
     [Fact]
+    public void RetainAllReturnsFailureForAnUnreadableJournal()
+    {
+        string journal = Path.Combine(Root, "invalid.jsonl");
+        File.WriteAllText(journal, "{}\n");
+        var result = Run("retain-all", journal);
+        Assert.Equal(1, result.Code);
+        Assert.Contains("1 failed", result.Out);
+    }
+
+    [Fact]
+    public void RetainAllReportsAnIncompleteScanWhenTheFooterIsMissing()
+    {
+        string journal = DownloadJournal();
+        File.WriteAllLines(journal, File.ReadAllLines(journal)[..^1]);
+        var result = Run("retain-all", journal);
+        Assert.Equal(1, result.Code);
+        Assert.Contains("Journal is not finalized", result.Out);
+    }
+
+    [Fact]
     public void ExportArchiveNeedsConfirmationOnlyForProxyEvidence()
     {
         string archive = ProxyArchive();

@@ -233,6 +233,7 @@
                                       ToolTip="Turn off to skip the Saved files copies. The recording still contains the transferred bytes, so you can save a copy later.">
                                 <TextBlock Text="Save copies of transferred files when capture stops" Margin="7,0,0,0" />
                             </CheckBox>
+                            <TextBlock x:Name="FileCopyPreferenceWarning" Style="{StaticResource InlineWarning}" />
                             <TextBlock x:Name="ConsoleSetupIssue" Text="{Binding ConsoleSetupError}" Style="{StaticResource InlineWarning}" />
                             <TextBlock x:Name="ListenerSetupIssue" Text="{Binding ListenerSetupError}" Style="{StaticResource InlineWarning}" />
                             <TextBlock x:Name="StartFailureMessage" Text="{Binding StartFailure}" Style="{StaticResource InlineWarning}" />

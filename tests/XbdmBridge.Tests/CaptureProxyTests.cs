@@ -26,6 +26,53 @@ public sealed class CaptureProxyTests
             new IPEndPoint(IPAddress.Loopback, 730)));
 
     [Fact]
+    public async Task FailedBindCreatesNoJournalAndCanBeRetried()
+    {
+        var directory = Directory.CreateTempSubdirectory("xbdmbridge-bind-");
+        using var occupied = new TcpListener(IPAddress.Loopback, 0) { ExclusiveAddressUse = true };
+        occupied.Start();
+        int port = ((IPEndPoint)occupied.LocalEndpoint).Port;
+        var target = new IPEndPoint(IPAddress.Loopback, port == 1 ? 2 : 1);
+        try
+        {
+            await using var proxy = new CaptureProxy(new ListenerOptions(port), target, journalDirectory: directory.FullName);
+            Assert.False(proxy.TryStart(out var error));
+            Assert.False(string.IsNullOrWhiteSpace(error));
+            Assert.Empty(directory.GetFiles());
+            occupied.Stop();
+            Assert.True(proxy.TryStart(out error), error);
+            await proxy.DisposeAsync();
+            var journal = ProxyJournalReader.Read(Assert.Single(directory.GetFiles()).FullName);
+            Assert.True(journal.Finalized);
+            Assert.Equal(1, journal.Events);
+        }
+        finally { directory.Delete(recursive: true); }
+    }
+
+    [Fact]
+    public async Task JournalSetupFailureReleasesTheBoundPort()
+    {
+        var directory = Directory.CreateTempSubdirectory("xbdmbridge-storage-");
+        try
+        {
+            string blocked = Path.Combine(directory.FullName, "file-instead-of-folder");
+            File.WriteAllText(blocked, "test");
+            using var available = new TcpListener(IPAddress.Loopback, 0);
+            available.Start();
+            int port = ((IPEndPoint)available.LocalEndpoint).Port;
+            available.Stop();
+            var target = new IPEndPoint(IPAddress.Loopback, port == 1 ? 2 : 1);
+            await using var proxy = new CaptureProxy(new ListenerOptions(port), target, journalDirectory: blocked);
+            Assert.False(proxy.TryStart(out var error));
+            Assert.False(string.IsNullOrWhiteSpace(error));
+            Assert.Null(proxy.Capture.Usage.JournalPath);
+            available.Start();
+            Assert.Equal("test", File.ReadAllText(blocked));
+        }
+        finally { directory.Delete(recursive: true); }
+    }
+
+    [Fact]
     public async Task RelaysExactBytesBothWaysAndDrainsHalfClose()
     {
         using var upstream = new TcpListener(IPAddress.Loopback, 0);

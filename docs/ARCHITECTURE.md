@@ -23,7 +23,7 @@ Two bounded byte pumps per connection move bytes unchanged in each direction. Re
 
 ## Recording
 
-`ResearchCapture` keeps a bounded in-memory ring for the live view and writes every event to an append-only JSONL journal (`xbdmbridge-proxy-journal`, schema 1) under the research root's `captures-local` folder. An orderly stop writes a footer with retained events, raw bytes, lost events and any storage error, so incomplete or failed recordings stay identifiable. Lost events and storage faults are reported, never hidden.
+After the listener binds, `ResearchCapture` opens the journal and records the session event before the proxy accepts clients. It keeps a bounded in-memory ring for the live view and writes every event to an append-only JSONL journal (`xbdmbridge-proxy-journal`, schema 1) under the research root's `captures-local` folder. An orderly stop writes a footer with retained events, raw bytes, lost events and any storage error, so incomplete or failed recordings stay identifiable. Lost events and storage faults are reported, never hidden.
 
 The reader also accepts `xbdmbridge-simulator-journal` and portable schema-1 JSON archives. It preserves source coordinates and historical injection provenance.
 

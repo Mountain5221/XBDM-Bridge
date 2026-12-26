@@ -78,10 +78,16 @@ public sealed class CaptureCatalogTests
         {
             Directory.CreateDirectory(paths.Captures);
             for (var i = 0; i <= CaptureCatalog.LimitPerDirectory; i++)
-                File.WriteAllText(Path.Combine(paths.Captures, $"{i}.jsonl"), "");
+            {
+                var path = Path.Combine(paths.Captures, $"{i:D3}.jsonl");
+                File.WriteAllText(path, "");
+                File.SetLastWriteTimeUtc(path, DateTime.UnixEpoch.AddSeconds(i));
+            }
             var result = CaptureCatalog.Discover(paths);
             Assert.True(result.Truncated);
             Assert.Equal(CaptureCatalog.LimitPerDirectory, result.Entries.Count);
+            Assert.Equal($"{CaptureCatalog.LimitPerDirectory:D3}.jsonl", result.Entries[0].Name);
+            Assert.Equal("001.jsonl", result.Entries[^1].Name);
             Assert.Throws<OperationCanceledException>(() => CaptureCatalog.Discover(paths, new CancellationToken(true)));
         }
         finally { Directory.Delete(paths.Root, true); }

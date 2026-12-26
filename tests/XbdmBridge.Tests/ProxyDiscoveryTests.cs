@@ -77,6 +77,41 @@ public sealed class ProxyDiscoveryTests
     }
 
     [Fact]
+    public void UnfinishedRequestLinksToTheFirstFragmentWithoutInventingACommand()
+    {
+        using var mock = new Journal();
+        mock.Send(false, "201- connected\r\n"u8);
+        mock.Send(true, "dbgname\r\n"u8);
+        mock.Send(false, "200- hello\r\n"u8);
+        mock.Send(true, "dbg"u8);
+        mock.Send(true, "na"u8);
+        var report = mock.Finish();
+        Assert.Equal(1, report.UnsupportedStreams);
+        var stop = Assert.Single(report.DecoderStops);
+        var fragment = Assert.Single(ProxyRawEvents.Browse(mock.Path, new(FirstSequence: stop.SourceSequence,
+            LastSequence: stop.SourceSequence)).Rows).Entry;
+        Assert.Equal(Convert.ToHexString("dbg"u8), fragment.Hex);
+        Assert.Equal(stop.Connection, fragment.Connection);
+        Assert.Equal(new ProxyCommandSummary("dbgname", 1, 1, 0, 0, 0), Assert.Single(report.Commands));
+        Assert.Single(ProxyDiscovery.Inspect(mock.Path).Rows);
+    }
+
+    [Fact]
+    public void UnfinishedResponseLinksToTheFirstFragmentAndKeepsThePendingRequest()
+    {
+        using var mock = new Journal();
+        mock.Send(false, "201- connected\r\n"u8);
+        mock.Send(true, "dbgname\r\n"u8);
+        mock.Send(false, "200-"u8);
+        mock.Send(false, " hello"u8);
+        mock.Close();
+        var page = ProxyDiscovery.Inspect(mock.Path);
+        var row = Assert.Single(page.Rows);
+        Assert.Equal("Unresolved: stream ended", row.Outcome);
+        Assert.Equal(row.ResponseSequence, Assert.Single(page.Report.DecoderStops).SourceSequence);
+    }
+
+    [Fact]
     public void UnknownBinaryDoesNotResynchronizeOnFakeStatusInPayload()
     {
         using var mock = new Journal();

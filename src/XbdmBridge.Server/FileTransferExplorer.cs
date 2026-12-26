@@ -52,17 +52,22 @@ public static class FileTransferExplorer
         {
             if (!IsFileRequest(row.Command, includeDeletes)) return;
             if (matches++ < skip || rows.Count >= PageSize) return;
-            long last = Math.Max(row.RequestEndSequence, row.ResponseEndSequence ?? row.RequestEndSequence);
-            if (row.Upload?.LastPayloadSequence is long payloadLast) last = Math.Max(last, payloadLast);
-            bool candidate = row.Command == "sendfile"
-                ? row.Upload is { } upload && upload.DeclaredLength <= DownloadRetention.MaxPayloadBytes
-                : row.Command == "getfile" && row.Status == 203 && row.ResponseOffset is not null && row.ResponseBytes > 0;
-            rows.Add(new(row.Command, row.RequestPreview, row.Connection, row.RequestSequence,
-                row.RequestOffset, last, row.Marker, row.Status, row.Outcome, row.PayloadBytes, candidate)
-            { RemotePath = row.Upload?.RemotePath ?? ReadPath(row.Command, row.RequestPreview),
-                DestinationPath = ReadDestination(row.Command, row.RequestPreview) });
+            rows.Add(FromProxy(row));
         }, cancellation);
         return new(report.Journal, "proxy", rows.AsReadOnly(), matches, skip, report.UnsupportedStreams) { IncludesDeletes = includeDeletes };
+    }
+
+    internal static FileTransferRow FromProxy(ProxyTransactionRow row)
+    {
+        long last = Math.Max(row.RequestEndSequence, row.ResponseEndSequence ?? row.RequestEndSequence);
+        if (row.Upload?.LastPayloadSequence is long payloadLast) last = Math.Max(last, payloadLast);
+        bool candidate = row.Command == "sendfile"
+            ? row.Upload is { } upload && upload.DeclaredLength <= DownloadRetention.MaxPayloadBytes
+            : row.Command == "getfile" && row.Status == 203 && row.ResponseOffset is not null && row.ResponseBytes > 0;
+        return new(row.Command, row.RequestPreview, row.Connection, row.RequestSequence,
+            row.RequestOffset, last, row.Marker, row.Status, row.Outcome, row.PayloadBytes, candidate)
+        { RemotePath = row.Upload?.RemotePath ?? ReadPath(row.Command, row.RequestPreview),
+            DestinationPath = ReadDestination(row.Command, row.RequestPreview) };
     }
 
     private sealed class SimulatorSelection(FileTransferRow row)
@@ -156,7 +161,14 @@ public static class FileTransferExplorer
         var current = BrowseCore(path, page.Skip, page.IncludesDeletes, cancellation);
         if (current.Journal != page.Journal || current.Mode != page.Mode || !current.Rows.Contains(selected))
             throw new InvalidDataException("Selected capture or transfer changed. Refresh the page.");
+        return RetainUnderLease(path, selected, localDirectory, cancellation);
+    }
 
+    // The automatic pass holds the same read lease from selection through extraction.
+    // Both extractors independently verify the source coordinates and framing.
+    internal static FileTransferRetentionResult RetainUnderLease(string path, FileTransferRow selected,
+        string localDirectory, CancellationToken cancellation)
+    {
         if (selected.Command == "getfile")
         {
             var result = DownloadRetention.Retain(path, selected.RequestSequence, localDirectory,
