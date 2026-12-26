@@ -79,6 +79,12 @@ public sealed record CaptureCatalogResult(IReadOnlyList<CaptureCatalogEntry> Ent
 public static class CaptureCatalog
 {
     public const int LimitPerDirectory = 200;
+    private static readonly IComparer<CaptureCatalogEntry> NewestFirst =
+        Comparer<CaptureCatalogEntry>.Create((left, right) =>
+        {
+            int byTime = right.ModifiedUtc.CompareTo(left.ModifiedUtc);
+            return byTime != 0 ? byTime : StringComparer.Ordinal.Compare(left.FullPath, right.FullPath);
+        });
 
     public static CaptureCatalogResult Discover(ResearchPaths paths, CancellationToken cancellation = default)
     {
@@ -89,18 +95,25 @@ public static class CaptureCatalog
         {
             cancellation.ThrowIfCancellationRequested();
             if (!Directory.Exists(directory)) continue;
-            var count = 0;
+            // Directory order is unrelated to modification time. Keep only the best
+            // entries seen so far, including a deterministic order for equal times.
+            var newest = new SortedSet<CaptureCatalogEntry>(NewestFirst);
             foreach (var path in Directory.EnumerateFiles(directory))
             {
                 cancellation.ThrowIfCancellationRequested();
                 var extension = Path.GetExtension(path);
                 if (!extension.Equals(".json", StringComparison.OrdinalIgnoreCase) &&
                     !extension.Equals(".jsonl", StringComparison.OrdinalIgnoreCase)) continue;
-                if (count++ == LimitPerDirectory) { truncated = true; break; }
-                entries.Add(new CaptureCatalogEntry(path, File.GetLastWriteTimeUtc(path)));
+                newest.Add(new CaptureCatalogEntry(path, File.GetLastWriteTimeUtc(path)));
+                if (newest.Count > LimitPerDirectory)
+                {
+                    truncated = true;
+                    newest.Remove(newest.Max!);
+                }
             }
+            entries.AddRange(newest);
         }
-        return new CaptureCatalogResult(entries.OrderByDescending(entry => entry.ModifiedUtc)
-            .ThenBy(entry => entry.FullPath, StringComparer.Ordinal).ToArray(), truncated);
+        entries.Sort(NewestFirst);
+        return new CaptureCatalogResult(entries.ToArray(), truncated);
     }
 }

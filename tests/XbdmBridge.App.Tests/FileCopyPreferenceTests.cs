@@ -11,9 +11,23 @@ public sealed class FileCopyPreferenceTests
         using var folder = new TempFolder();
         string path = folder.Combine("nested", "save-file-copies.txt");
         Assert.True(FileCopyPreference.Read(path));
-        FileCopyPreference.Save(false, path);
+        Assert.True(FileCopyPreference.Save(false, path));
         Assert.False(FileCopyPreference.Read(path));
-        FileCopyPreference.Save(true, path);
+        Assert.True(FileCopyPreference.Save(true, path));
+        Assert.True(FileCopyPreference.Read(path));
+    }
+
+    [Fact]
+    public void LockedPreferenceReportsFailureAndPreservesThePreviousChoice()
+    {
+        using var folder = new TempFolder();
+        string path = folder.Combine("save-file-copies.txt");
+        Assert.True(FileCopyPreference.Save(false, path));
+        using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.False(FileCopyPreference.Save(true, path));
+        Assert.False(FileCopyPreference.Read(path));
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(path)!, "*.tmp"));
+        Assert.True(FileCopyPreference.Save(true, path));
         Assert.True(FileCopyPreference.Read(path));
     }
 

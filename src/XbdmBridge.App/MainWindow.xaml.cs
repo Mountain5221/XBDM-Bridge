@@ -82,8 +82,12 @@ public partial class MainWindow : Window
     private void RememberConsoleAddress(object sender, KeyboardFocusChangedEventArgs e) =>
         CaptureAddressPreference.Save(_viewModel.TargetAddress);
 
-    private void RememberFileCopies(object sender, RoutedEventArgs e) =>
-        FileCopyPreference.Save(_viewModel.SaveFileCopies);
+    private void RememberFileCopies(object sender, RoutedEventArgs e)
+    {
+        FileCopyPreferenceWarning.Text = FileCopyPreference.Save(_viewModel.SaveFileCopies)
+            ? ""
+            : "Could not save this choice. It applies until you close the app. Verify the setting after restarting.";
+    }
 
     private async void StartListener(object sender, RoutedEventArgs e)
     {

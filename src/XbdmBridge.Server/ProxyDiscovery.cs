@@ -314,6 +314,7 @@ public static class ProxyDiscovery
         }
         private readonly List<byte> _clientLine = new();
         private readonly List<byte> _serverLine = new();
+        private long _serverLineSequence;
         private readonly byte[] _header = new byte[4];
         private Phase _phase = Phase.Greeting;
         private int _headerCount;
@@ -455,6 +456,7 @@ public static class ProxyDiscovery
                     continue;
                 }
 
+                if (_serverLine.Count == 0) _serverLineSequence = entry.Sequence;
                 Received(entry, i, 1);
                 if (!LineByte(_serverLine, bytes[i++], out var line)) { Fail(entry); return; }
                 if (line is null) continue;
@@ -573,6 +575,15 @@ public static class ProxyDiscovery
         {
             if (_ended) return;
             _ended = true;
+            // An unfinished line never enters the request queue. Link to its first
+            // byte without inventing a command or counting an earlier stop twice.
+            if (_phase != Phase.Unknown)
+            {
+                long? first = _clientLine.Count > 0 ? _requestSequence : null;
+                if (_serverLine.Count > 0 && (first is null || _serverLineSequence < first))
+                    first = _serverLineSequence;
+                if (first is long sequence) owner.Unsupported(connection, sequence);
+            }
             EndPending("Unresolved: stream ended");
         }
 

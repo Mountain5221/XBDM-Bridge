@@ -12,7 +12,9 @@ Wait a few seconds after your tool connects. Enter an investigation name, choose
 
 ### Skip file copies
 
-Clear **Save copies of transferred files when capture stops** if you don't want copies in **Saved files**. You can change it before or during a capture, and the app remembers it. It only controls the extra copies: the recording still contains every transferred byte, so it doesn't get smaller, and large transfers still count toward the capture limits. To save a copy later, open the recording and use **Save local copy** or **Scan for unsaved transfers**.
+Clear **Save copies of transferred files when capture stops** if you don't want copies in **Saved files**. You can change it before or during a capture. If the app warns that it couldn't save your choice, it applies until you close the app. Verify the setting after restarting. The recording still contains every transferred byte, so it doesn't get smaller, and large transfers still count toward the capture limits.
+
+To save a copy later, open the recording and use **Save local copy** or **Scan for unsaved transfers**. The automatic scan checks beyond the first page of requests. It allows 15 seconds and up to 16 new save attempts per pass on journals up to 64 MiB. Repeat the scan to continue past saved copies. For larger journals, use **Save local copy** on individual requests.
 
 ### Development kits
 
@@ -34,6 +36,8 @@ Activity shows event counts, outcome counts and the requested operations for the
 In Transactions and Raw events, resize the details pane with the splitter or use **Hide details / Show details**. Portable archive notes are under **Local notes** in the details pane; select an event first. Unsaved notes are marked on the tab until you save or discard them. Select a transaction and choose **Command knowledge** to see its reference entry beside the recording. The pane says whether the request matches a reviewed exact pattern, a verb reference, or an unreviewed command. Search by command, purpose or evidence ID, or use **Browse all** to see the full catalog. **Return to selected request** goes back to the entry for your request. The **Reference** tab has the same catalog with a full-height list; **Clear search** shows all entries again.
 
 ## Recordings, archives and saved files
+
+The library lists the 200 most recently modified recordings in each of the captures and sessions folders. Use **Open file…** for older recordings. The date shown for a standard journal comes from its filename.
 
 - **Proxy recordings.** **Raw events** shows every recorded event. **Transactions** lists the requests and replies and offers **Export command coverage…** for command counts. If part of a connection can't be read, open **Connections that couldn't be read** to jump to the raw event where reading stopped. The list shows the first 100 and the total count. Raw events stays available for the whole recording. Older simulator recordings still show their overview, activity, raw events and file requests.
 - **Portable JSON archives.** Use **Raw events**, **Transactions** and **Activity & investigations**. Notes and **Export copy** work on archives. Archives from a real console also offer **Analyze traffic…**. In **Recordings**, **Save as portable archive…** saves the last stopped recording as an archive, if it is small enough.
@@ -60,6 +64,8 @@ In a published folder the CLI uses the same storage as the desktop app, the **Ac
 `recordings` prints each recording's full path; pass that path to the other commands. Without `--investigation`, `activity` lists the investigations and summarizes the whole recording. `transactions`, `events` and `timeline` show one page at a time (up to 100 or 200 rows); use `--skip` and `--take` to move through longer recordings. For portable archives, use `timeline` instead of `transactions` and `events`, and `notes` and `note` for local notes.
 
 To practice without a console, run `practice`: it saves the same made-up recording as **Help → Open practice recording** and prints its path. Then try `activity <path> --investigation 1`.
+
+Run `retain-all <recording file>` for the same bounded scan as **Stop & review**. It returns exit code 1 if the scan fails, stops early, or reaches a limit. Check the summary for copies already saved and connections the decoder couldn't read. Use `save-file <recording file> <request sequence>` for one transfer, adding its request offset when several transfers start in the same event.
 
 Commands that copy private data out of storage ask you to confirm: `export-retained` always needs `--confirm-private`, and `export-archive` needs it for archives from a real console. Neither overwrites an existing file. `commands getmem` searches the command reference, and `explain "getmem addr=0x82000000 length=4"` explains one request line.
 

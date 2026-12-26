@@ -6,4 +6,4 @@ The proxy pumps preserve bytes in both directions and relay unknown commands wit
 
 The relay does not depend on the console type. Development kits use the same TCP port, 730; port 731 belongs to the original Xbox. See [Development kits](GETTING_STARTED.md#development-kits) for the address to use and what is untested. UDP console discovery is not relayed.
 
-Offline analysis works on the stored evidence. Decode failure leaves the raw-event reader available. The reader also supports Bridge simulator journals and portable archives. The current CLI handles recorded evidence only.
+Offline analysis works on the stored evidence. If a connection ends partway through a request or reply line, the decoder links to the first raw event containing the unfinished line. A partial request without a line ending does not count as a command. Decode failure leaves the raw-event reader available. The reader also supports Bridge simulator journals and portable archives. The current CLI handles recorded evidence only.

@@ -38,6 +38,48 @@ public sealed class AutomaticFileRetentionTests
     }
 
     [Fact]
+    public void FindsTransfersBeyondRejectedRequestsAndRecognizesThemOnRetry()
+    {
+        using var journal = new ProxyTestJournal();
+        journal.Send(false, "201- connected\r\n"u8);
+        for (int i = 0; i < FileTransferExplorer.PageSize; i++)
+        {
+            journal.Send(true, "getfile name=missing\r\n"u8);
+            journal.Send(false, "402- file not found\r\n"u8);
+        }
+        journal.Send(true, "getfile name=demo.bin\r\n"u8);
+        journal.Send(false, FileDownloadFrame([7]));
+        journal.Close();
+
+        var first = AutomaticFileRetention.Run(journal.Path, Store(journal));
+        Assert.Equal(new AutomaticRetentionReport(1, 0, FileTransferExplorer.PageSize, 0, false, false, 0, null), first);
+        var second = AutomaticFileRetention.Run(journal.Path, Store(journal));
+        Assert.Equal(first with { Saved = 0, AlreadyRetained = 1 }, second);
+        Assert.Single(RetainedFileCatalog.Browse(Store(journal)).Rows);
+    }
+
+    [Fact]
+    public void RetryAdvancesPastTheAttemptLimit()
+    {
+        using var journal = new ProxyTestJournal();
+        journal.Send(false, "201- connected\r\n"u8);
+        for (int i = 0; i <= AutomaticFileRetention.MaxNewAttempts; i++)
+        {
+            journal.Send(true, "getfile name=demo.bin\r\n"u8);
+            journal.Send(false, FileDownloadFrame([(byte)i]));
+        }
+        journal.Close();
+
+        var first = AutomaticFileRetention.Run(journal.Path, Store(journal));
+        Assert.True(first.Limited);
+        Assert.Equal(AutomaticFileRetention.MaxNewAttempts, first.Saved);
+        var second = AutomaticFileRetention.Run(journal.Path, Store(journal));
+        Assert.False(second.Limited);
+        Assert.Equal(first.Saved, second.AlreadyRetained);
+        Assert.Equal(1, second.Saved);
+    }
+
+    [Fact]
     public void RejectedTransferIsCountedAndNothingIsSaved()
     {
         using var journal = new ProxyTestJournal();
