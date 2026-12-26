@@ -16,5 +16,6 @@ public sealed class AppVersionTests
     }
 
     [Fact]
-    public void CurrentBuildReportsTheSharedVersion() => Assert.StartsWith("1.0.0", AppVersion.Informational);
+    public void CurrentBuildReportsTheSharedVersion() =>
+        Assert.Equal(typeof(AppVersionTests).Assembly.GetName().Version!.ToString(3), AppVersion.Number);
 }
