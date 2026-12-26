@@ -21,7 +21,8 @@ public sealed class CliTests
         using var output = new StringWriter();
         using var error = new StringWriter();
         Assert.Equal(0, CliEntry.Run(["--version"], output, error));
-        Assert.StartsWith("1.0.0", output.ToString());
+        var expected = typeof(CliTests).Assembly.GetName().Version!.ToString(3);
+        Assert.Equal(expected, output.ToString().Trim().Split('+')[0]);
         Assert.Empty(error.ToString());
     }
 
