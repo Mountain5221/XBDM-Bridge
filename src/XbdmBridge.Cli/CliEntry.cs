@@ -30,6 +30,7 @@ public static class CliEntry
 
         ResearchPaths paths;
         string? explicitRoot;
+        Func<string?> storageNotice = () => null;
         try
         {
             (args, explicitRoot) = ExtractRoot(args, currentDirectory);
@@ -42,9 +43,13 @@ public static class CliEntry
         try
         {
             // Without --root, use the folder the desktop app would use from this program's folder.
-            paths = explicitRoot is null
-                ? ResearchStorage.Resolve(appDirectory, localApplicationData, ResearchStorage.ReadChoice(appDirectory))
-                : new ResearchPaths(explicitRoot);
+            if (explicitRoot is not null) paths = new ResearchPaths(explicitRoot);
+            else
+            {
+                var choice = ResearchStorage.ReadChoice(appDirectory);
+                paths = ResearchStorage.Resolve(appDirectory, localApplicationData, choice);
+                storageNotice = () => ResearchStorage.EarlierCheckoutNotice(appDirectory, choice);
+            }
         }
         catch (Exception ex) when (ExpectedFailures.IsLocalDataOrUnsupportedPath(ex))
         {
@@ -116,7 +121,7 @@ public static class CliEntry
             { error.WriteLine("Retention canceled."); return 1; }
         }
         if (CliCommands.All.FirstOrDefault(command => command.Name == args[0]) is { } selected)
-            return RunCommand(selected, args, output, error, paths, currentDirectory, localApplicationData, cancellation);
+            return RunCommand(selected, args, output, error, paths, currentDirectory, localApplicationData, storageNotice, cancellation);
         if (args[0] == "serve")
             error.WriteLine("The simulator serve command is retired. Use the desktop app for live proxy capture.");
         else
@@ -125,9 +130,10 @@ public static class CliEntry
     }
 
     private static int RunCommand(CliCommand command, string[] args, TextWriter output, TextWriter error,
-        ResearchPaths paths, string currentDirectory, string localApplicationData, CancellationToken cancellation)
+        ResearchPaths paths, string currentDirectory, string localApplicationData, Func<string?> storageNotice,
+        CancellationToken cancellation)
     {
-        var context = new CliContext(output, error, paths, currentDirectory, localApplicationData, cancellation);
+        var context = new CliContext(output, error, paths, currentDirectory, localApplicationData, cancellation, storageNotice);
         try
         {
             return command.Run(context, args[1..]);

@@ -124,7 +124,7 @@ try {
         Write-Host "Zip: $zipPath"
     }
     Write-Host "Published XBDM Bridge $version to $Output"
-    Write-Host 'Default storage: inside this checkout the app uses the checkout folder; copied elsewhere it uses %LOCALAPPDATA%\XbdmBridge. Settings can switch to Portable or a Custom folder.'
+    Write-Host 'Default storage: %LOCALAPPDATA%\XbdmBridge. Settings can switch to Portable or a Custom folder.'
 }
 finally {
     Pop-Location

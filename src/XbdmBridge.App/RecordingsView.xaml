@@ -10,6 +10,7 @@
                 <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                     <TextBlock Text="Recordings" Style="{StaticResource PageHeading}" />
                     <TextBlock x:Name="LibraryLocation" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis" Margin="0,3,0,8" />
+                    <TextBlock x:Name="EarlierStorageNotice" Style="{StaticResource InlineWarning}" Margin="0,0,0,8" />
                     <WrapPanel Margin="0,0,0,4">
                         <Button x:Name="OpenSelectedButton" Content="_Open selected" Click="OpenSelected" IsEnabled="False"
                                 Style="{StaticResource PrimaryButton}" Margin="0,0,8,4" ToolTipService.ShowOnDisabled="True"

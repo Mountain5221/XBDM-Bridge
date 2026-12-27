@@ -230,8 +230,10 @@ public partial class RecordingsView
         CatalogEmptyMessage.Text = "Loading recordings…";
         try
         {
-            var catalog = await Task.Run(() => CaptureCatalog.Discover(AppResearchPaths.Discover(), token), token);
+            var (catalog, notice) = await Task.Run(() =>
+                (CaptureCatalog.Discover(AppResearchPaths.Discover(), token), AppResearchPaths.EarlierCheckoutNotice()), token);
             if (_closed) return;
+            EarlierStorageNotice.Text = notice ?? "";
             _catalogRows.Clear();
             _catalogRows.AddRange(catalog.Entries);
             _catalogLoaded = true;

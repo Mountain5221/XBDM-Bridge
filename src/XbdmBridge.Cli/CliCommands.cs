@@ -7,7 +7,7 @@ namespace XbdmBridge.Cli;
 /// <summary>State shared by one command run. Output from recordings is untrusted and is written
 /// through <see cref="Line"/> or <see cref="Block"/>, which neutralize terminal control characters.</summary>
 internal sealed record CliContext(TextWriter Output, TextWriter Error, ResearchPaths Paths,
-    string CurrentDirectory, string LocalApplicationData, CancellationToken Cancellation)
+    string CurrentDirectory, string LocalApplicationData, CancellationToken Cancellation, Func<string?> StorageNotice)
 {
     public string FullPath(string path) => Path.GetFullPath(path, CurrentDirectory);
     public string RetainedDirectory => Path.Combine(Paths.Captures, "retained-downloads");
@@ -98,6 +98,7 @@ internal static class CliCommands
         var catalog = CaptureCatalog.Discover(c.Paths, c.Cancellation);
         var rows = catalog.Entries.Where(entry => search.Length == 0 || entry.Matches(search)).ToArray();
         c.Line($"Research root: {c.Paths.Root}");
+        if (c.StorageNotice() is { } notice) c.Line(notice);
         if (rows.Length == 0)
             c.Line(search.Length == 0 ? "No recordings in captures-local or sessions-local." : "No matching recordings.");
         foreach (var entry in rows)
