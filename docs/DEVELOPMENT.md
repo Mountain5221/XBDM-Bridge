@@ -1,6 +1,6 @@
 # Development
 
-Prerequisites: Git, PowerShell 7, stable .NET 10 SDK. global.json requests 10.0.100 minimum with latestFeature roll-forward within 10.0; prereleases are excluded. A manual CI run installs a stable 10.0.x SDK.
+Prerequisites: Git, PowerShell 7, stable .NET 10 SDK. global.json requests 10.0.100 minimum with latestFeature roll-forward within 10.0; prereleases are excluded. CI installs a stable 10.0.x SDK.
 
 From the repository root:
 
@@ -51,4 +51,4 @@ The hook runs `scripts/check-secrets.ps1` on staged changes and blocks the commi
 - .NET 10, nullable, deterministic builds and warnings-as-errors. xUnit v2 and runner/Test SDK versions are explicitly pinned. Transitive lock files are not used.
 - Typed IDs and immutable byte-range metadata keep recording separate from parsing. The relay never depends on a decoder; offline readers interpret recordings afterwards.
 - The listener is loopback-only, port 730 by default, or an available port when set to 0 (tests use 0). Queue, capture, line and deadline limits are bounded defaults chosen by the bridge, not protocol facts.
-- Windows is the only supported platform. XBDM clients and Xbox Neighborhood are Windows tools, so the bridge is used on Windows or in a Windows VM. Core, Server and CLI keep plain `net10.0` targets only because they need no Windows API; that is not a Linux support claim. GitHub Actions validates on Windows only, and only when the owner starts the workflow manually from the Actions tab; pushes and pull requests do not trigger it. Local `validate.ps1` is the routine check.
+- Windows is the only supported platform. XBDM clients and Xbox Neighborhood are Windows tools, so the bridge is used on Windows or in a Windows VM. Core, Server and CLI keep plain `net10.0` targets only because they need no Windows API; that is not a Linux support claim. GitHub Actions validates on Windows only, for every pull request and push to `main`, and can also be started from the Actions tab. Run `validate.ps1` locally before opening a pull request.
