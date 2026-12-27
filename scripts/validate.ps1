@@ -52,12 +52,31 @@ try {
         'error-logs/error-example.txt',
         'sample.xex',
         'src/XbdmBridge.Core/bin/sample.dll',
-        'tests/XbdmBridge.Tests/obj/sample.json'
+        'tests/XbdmBridge.Tests/obj/sample.json',
+        'cpukey.txt',
+        'signing.pfx',
+        'signing.snk',
+        'private.pem',
+        'server.key',
+        'id_rsa',
+        'nand.img',
+        'crash.mdmp',
+        'default.xbe',
+        'sdk.lib',
+        'capture.cap',
+        'capture.etl',
+        'capture.har',
+        'debug.log',
+        'msbuild.binlog',
+        'exports/.xbdmbridge-sample.tmp'
     )
     foreach ($sample in $samples) {
         & git check-ignore --quiet --no-index -- $sample
         if ($LASTEXITCODE -ne 0) { throw "Expected ignored path: $sample" }
     }
+    $hidden = @(& git ls-files --cached --ignored --exclude-standard)
+    if ($LASTEXITCODE -ne 0) { throw 'Could not check tracked files against the ignore rules.' }
+    if ($hidden) { throw "Ignore rules match tracked files:`n$($hidden -join "`n")" }
     Write-Host 'Build, tests, CLI smoke checks and ignore checks passed.'
 }
 finally {
