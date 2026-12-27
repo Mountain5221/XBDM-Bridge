@@ -57,3 +57,37 @@ capture-address.txt
 save-file-copies.txt
 error-logs/
 retained-downloads/
+
+# Keys and signing material
+*.pem
+*.key
+*.pfx
+*.p12
+*.snk
+id_rsa*
+id_ed25519*
+*cpukey*.txt
+
+# Console images, dumps and proprietary SDK or analysis files
+*.xbe
+*.xzp
+*.xdb
+*.img
+*.ecc
+*.iso
+*.mdmp
+*.lib
+*.idb
+*.i64
+*.gzf
+
+# Network captures, traces and logs
+*.cap
+*.etl
+*.har
+*.log
+*.binlog
+*.trx
+
+# Staging files left by an interrupted export or save can hold raw recorded data
+*.tmp
