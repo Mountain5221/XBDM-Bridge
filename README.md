@@ -6,17 +6,15 @@ Record the traffic between an Xbox 360 tool and a console, then inspect each req
 
 For 64-bit Windows 10 or 11. The ZIP includes .NET. Verify the checksum and extract the entire folder before opening `XbdmBridge.App.exe`. The executables are unsigned, so Windows may show a warning.
 
-![Capture timeline with a local client connected, 18 recorded events, zero gaps and a selected response in hex and ASCII](docs/images/capture.png)
+![Capture timeline with a local client connected, 18 recorded events, zero gaps and the selected dmversion reply in hex and ASCII](docs/images/capture.png)
 
-*Live capture with a loopback mock. Select an event to see the bytes the bridge received.*
+*Live capture from an Xbox 360, reached through a local forwarder so its address stays private. Select an event to see the bytes the bridge received.*
 
 ## Try it without a console
 
 1. Open `XbdmBridge.App.exe` from the [extracted Windows folder](docs/RELEASE_README.md), or [build from source](#build-from-source).
 2. Choose **Help → Open practice recording**. The app opens a synthetic session without starting a listener.
 3. Open **Transactions** and select `dbgname`. The reply shows the fictional console name `PRACTICE-XBOX`. Choose **Show request event** to find the original bytes.
-
-![Practice recording with six transactions and the dbgname reply shown in the Details pane](docs/images/transactions.png)
 
 ## Record a session
 
@@ -26,6 +24,10 @@ For 64-bit Windows 10 or 11. The ZIP includes .NET. Verify the checksum and extr
 2. Point your tool at the **Local listener** address shown in the app. The default is `127.0.0.1:730`.
 3. Choose **Begin investigation** after entering a name, perform one action in your tool, then choose **Finish investigation**.
 4. Choose **Stop & review**. Check for gaps, inspect the replies and use **Saved files** to review any retained transfers.
+
+![Recording from an Xbox 360 with eight transactions grouped by investigation, and the dmversion request and reply shown below the list](docs/images/transactions.png)
+
+*The same recording in **Transactions**. None of the eight requests changes anything on the console.*
 
 See the [capture guide](docs/GETTING_STARTED.md) for storage options, notes and CLI examples.
 
