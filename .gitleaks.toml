@@ -1,0 +1,19 @@
+# Used by scripts/check-secrets.ps1. Adds a console CPU-key shape to the Gitleaks default rules.
+title = "XBDM Bridge secret rules"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "console-cpu-key"
+description = "32-character hex value, the shape of a console CPU key"
+regex = '''\b([0-9A-Fa-f]{32})\b'''
+secretGroup = 1
+
+[[rules.allowlists]]
+description = "Obvious synthetic values used in tests"
+regexTarget = "secret"
+regexes = [
+    '''(?i)^0123456789abcdef0123456789abcdef$''',
+    '''^0{32}$''',
+]

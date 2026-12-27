@@ -1,0 +1,2 @@
+# Git for Windows runs hooks with sh, which needs LF line endings.
+/.githooks/* text eol=lf
