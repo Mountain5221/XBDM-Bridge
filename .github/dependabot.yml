@@ -1,0 +1,18 @@
+version: 2
+updates:
+  # Minor and patch updates share one pull request. Major updates get their own.
+  - package-ecosystem: nuget
+    directories:
+      - /tests/*
+    schedule:
+      interval: weekly
+    groups:
+      nuget:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        update-types: [minor, patch]

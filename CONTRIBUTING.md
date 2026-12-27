@@ -12,6 +12,6 @@ Choose a GitHub issue form. Provide the version, repeatable steps and expected a
 2. Agree on scope before writing code. Keep each change on a focused branch and link the pull request to the issue.
 3. Run [local validation](docs/DEVELOPMENT.md) on Windows. Add a regression test when appropriate. Use synthetic data and loopback only. Update affected guides.
 4. Open a pull request with the tested revision, results, limitations and rollback steps. Keep private paths and logs out of the description. The maintainer reviews the acceptance criteria and decides when to merge and close the issue.
-5. Group release work with milestones when useful. GitHub Releases hold distribution files, checksums and release notes. Workflows are manual.
+5. Group release work with milestones when useful. GitHub Releases hold distribution files, checksums and release notes. Validation runs on pull requests and pushes to `main`; releases are manual.
 
 Suggested triage labels include `bug`, `regression`, `documentation`, `maintenance`, `enhancement`, `needs-information`, `question`, `privacy`, `wontfix` and `approved`.
