@@ -35,6 +35,16 @@ Keep reference archives outside Git, preferably in a separate absolute research 
 
 Run `pwsh -NoProfile -File ./scripts/proxy-stress.ps1` for a focused loopback stress check. Record the revision, environment, commands, results and limitations in the pull request.
 
+## Secret check
+
+Install [Gitleaks 8](https://github.com/gitleaks/gitleaks/releases) and put it on `PATH`. Turn on the pre-commit hook once per clone:
+
+    git config core.hooksPath .githooks
+
+The hook runs `scripts/check-secrets.ps1` on staged changes and blocks the commit if it finds a possible secret. It also blocks the commit when Gitleaks or PowerShell 7 is missing. Run the script yourself to check at any time, or add `-History` to check every commit in the clone. The check runs locally.
+
+`.gitleaks.toml` adds a rule for 32-character hex values, the shape of a console CPU key. A GUID without hyphens or an MD5 hash also matches. For synthetic values, prefer `0123456789abcdef0123456789abcdef`, which is allowed. The check does not read binary files or recognize recordings, and `git commit --no-verify` skips it. Review staged files as well.
+
 ## Decisions
 
 - Core has no project dependencies. Server references Core, and CLI and App use Server. The Windows-targeted WPF app stays separate from headless tests. SQLite and extension assemblies are deferred until real use.

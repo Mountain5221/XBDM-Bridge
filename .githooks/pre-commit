@@ -1,0 +1,3 @@
+#!/bin/sh
+# Opt in once per clone: git config core.hooksPath .githooks
+exec pwsh -NoProfile -File ./scripts/check-secrets.ps1
