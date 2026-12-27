@@ -15,8 +15,8 @@ public static class ResearchStorage
     /// <summary>Per-user folder under %LOCALAPPDATA% for default storage, preferences and error records.</summary>
     public const string LocalDataFolderName = "XbdmBridge";
 
-    /// <summary>Solution file that marks a checkout as the default research root.</summary>
-    public static readonly IReadOnlyList<string> CheckoutMarkers = ["XbdmBridge.slnx"];
+    /// <summary>Solution file that marks a checkout. Earlier versions used the checkout as default storage.</summary>
+    private const string CheckoutMarker = "XbdmBridge.slnx";
     private const int MaxSettingsBytes = 8192;
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -53,9 +53,6 @@ public static class ResearchStorage
         switch (choice.Mode)
         {
             case "default" when choice.Folder is null:
-                for (var dir = new DirectoryInfo(executableDirectory); dir is not null; dir = dir.Parent)
-                    if (CheckoutMarkers.Any(marker => File.Exists(Path.Combine(dir.FullName, marker))))
-                        return new ResearchPaths(dir.FullName);
                 root = LocalDataRoot(localApplicationData);
                 break;
             case "portable" when choice.Folder is null:
@@ -70,6 +67,36 @@ public static class ResearchStorage
             (OperatingSystem.IsWindows() && Path.GetPathRoot(root) is not { Length: 3 }))
             throw new ArgumentException("Choose an absolute local drive folder.");
         return new ResearchPaths(root);
+    }
+
+    /// <summary>With default storage, returns a notice when the checkout containing the program still holds
+    /// recordings, saved files or notes from when it was the default. Reads folder listings only and moves nothing.</summary>
+    public static string? EarlierCheckoutNotice(string executableDirectory, ResearchStorageChoice choice)
+    {
+        ArgumentNullException.ThrowIfNull(choice);
+        if (choice.Mode != "default") return null;
+        try
+        {
+            for (var dir = new DirectoryInfo(executableDirectory); dir is not null; dir = dir.Parent)
+            {
+                if (!File.Exists(Path.Combine(dir.FullName, CheckoutMarker))) continue;
+                var paths = new ResearchPaths(dir.FullName);
+                return HasFiles(paths.Captures) || HasFiles(Path.Combine(paths.Captures, "retained-downloads")) ||
+                    HasFiles(paths.Sessions) || HasFiles(Path.Combine(paths.Data, "session-annotations"))
+                    ? $"Earlier recordings, saved files or notes are still in the source checkout: {paths.Root}. " +
+                        "Nothing was moved. To see them here, move its captures-local, sessions-local and data folders " +
+                        "to the current storage folder, or select the checkout as a custom storage folder."
+                    : null;
+            }
+        }
+        // The notice is optional. An unreadable old folder must not block current storage.
+        catch (Exception ex) when (ExpectedFailures.IsLocalDataOrUnsupportedPath(ex)) { }
+        return null;
+
+        static bool HasFiles(string folder) => Directory.Exists(folder) &&
+            Directory.EnumerateFiles(folder).Any(file =>
+                Path.GetExtension(file).Equals(".json", StringComparison.OrdinalIgnoreCase) ||
+                Path.GetExtension(file).Equals(".jsonl", StringComparison.OrdinalIgnoreCase));
     }
 
     public static void SaveChoice(string executableDirectory, string localApplicationData,

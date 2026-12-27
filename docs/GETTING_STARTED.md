@@ -58,7 +58,7 @@ The CLI does everything the desktop app does with saved recordings: list and ope
 
 In a published folder, run `XbdmBridge.Cli.exe` next to `XbdmBridge.App.exe`. From a source checkout, use `dotnet run --project src/XbdmBridge.Cli -c Release -- <command>`. Run `--help` for every command and option, and `--version` for the version.
 
-In a published folder the CLI uses the same storage as the desktop app, the **Active storage** location in **Settings**, so it sees the same recordings. It reads the app's storage setting from the folder it is in, so keep the two programs together. `recordings` prints the folder in use. To use another folder, pass `--root FOLDER`; `--root .` uses the current folder. From a source checkout, both programs use the checkout unless you changed the app's storage setting; in that case pass the **Active storage** path as `--root`. The examples below use a published folder in PowerShell:
+In a published folder the CLI uses the same storage as the desktop app, the **Active storage** location in **Settings**, so it sees the same recordings. It reads the app's storage setting from the folder it is in, so keep the two programs together. `recordings` prints the folder in use. To use another folder, pass `--root FOLDER`; `--root .` uses the current folder. From a source checkout, both programs use the default storage unless you changed the app's storage setting; in that case pass the **Active storage** path as `--root`. The examples below use a published folder in PowerShell:
 
 ```powershell
 .\XbdmBridge.Cli.exe recordings

@@ -59,12 +59,25 @@ public sealed class CliCommandTests : IDisposable
     }
 
     [Fact]
-    public void DefaultRootInsideACheckoutIsTheCheckout()
+    public void DefaultRootInsideACheckoutIsThePerUserFolderAndPointsToEarlierRecordings()
     {
         string checkout = Directory.CreateDirectory(Path.Combine(Root, "checkout")).FullName;
         File.WriteAllText(Path.Combine(checkout, "XbdmBridge.slnx"), "");
         string app = Directory.CreateDirectory(Path.Combine(checkout, "src", "bin")).FullName;
-        Assert.Equal(checkout, RootLine(RunIn(Root, app, "recordings").Out));
+        var clean = RunIn(Root, app, "recordings");
+        Assert.Equal(Path.Combine(LocalData, "XbdmBridge"), RootLine(clean.Out));
+        Assert.DoesNotContain("source checkout", clean.Out);
+
+        string captures = Directory.CreateDirectory(Path.Combine(checkout, "captures-local")).FullName;
+        string recording = Path.Combine(captures, "earlier.jsonl");
+        File.WriteAllText(recording, "synthetic");
+        var found = RunIn(Root, app, "recordings");
+        Assert.Equal(0, found.Code);
+        Assert.Equal(Path.Combine(LocalData, "XbdmBridge"), RootLine(found.Out));
+        Assert.Contains("still in the source checkout: " + checkout, found.Out);
+        Assert.DoesNotContain(recording, found.Out);
+        Assert.Equal("synthetic", File.ReadAllText(recording));
+        Assert.DoesNotContain("source checkout", RunIn(Root, app, "--root", checkout, "recordings").Out);
     }
 
     [Fact]

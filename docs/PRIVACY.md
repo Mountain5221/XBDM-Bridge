@@ -16,7 +16,7 @@ The journal stores both directions of traffic, including opaque bytes. It may co
 | `%LOCALAPPDATA%\XbdmBridge` | Saved capture address, file copy choice and error logs, even when using a custom research root |
 | `storage.local.json` beside the program | Storage choice, which can include a local path |
 
-The default research root is the checkout when running from source, otherwise `%LOCALAPPDATA%\XbdmBridge`. Settings can select portable or custom storage for the next launch. Switching folders leaves existing files in place.
+The default research root is `%LOCALAPPDATA%\XbdmBridge`, including when running from source. Version 1.1.0 and earlier used the checkout when running from source, so older recordings, saved files and notes may still be there. Settings can select portable or custom storage for the next launch. Switching folders leaves existing files in place.
 
 ## Error reports
 
