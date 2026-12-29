@@ -51,6 +51,9 @@ public sealed record GuidedActivityReport(bool IsProxy, ActivityInterval Whole,
     IReadOnlyList<ActivityInterval> Investigations, bool Truncated, long? RecordedGaps, bool Finalized,
     bool StorageFault, bool TrailingPartial)
 {
+    public SessionId Session { get; init; }
+    public int? UnsupportedStreams { get; init; }
+    public long? UnconfirmedForwardBytes { get; init; }
     public string? ProxyAnalysisNotice { get; init; }
     public string? SimulatorAnalysisNotice { get; init; }
     public bool IsPractice { get; init; }
@@ -75,6 +78,19 @@ public static class GuidedActivity
 
     public static string EndMarker(Guid id) => EndPrefix + id.ToString("N");
 
+    // Scope selection needs the same numbering as activity, without decoding its command summaries.
+    internal static (ActivityInterval Scope, ProxyJournalSummary Journal) SelectProxyScope(
+        string path, int number, CancellationToken cancellation)
+    {
+        var collector = new Collector();
+        var journal = ProxyCaptureReader.Read(path, collector.Observe, cancellation);
+        var report = collector.Finish(true, journal.LostEvents, journal.Finalized,
+            journal.StorageError is not null, journal.TrailingPartialRecord);
+        if (number < 1 || number > report.Investigations.Count)
+            throw new ArgumentException("Unknown investigation number. Use activity to list investigations.");
+        return (report.Investigations[number - 1], journal);
+    }
+
     public static GuidedActivityReport Read(string path, CancellationToken cancellation = default)
     {
         var collector = new Collector();
@@ -85,7 +101,7 @@ public static class GuidedActivity
                 ? ProxyJournalReader.ReadSimulator(path, collector.Observe, cancellation)
                 : ProxyJournalReader.Read(path, collector.Observe, cancellation);
             var report = collector.Finish(!simulator, journal.LostEvents, journal.Finalized,
-                journal.StorageError is not null, journal.TrailingPartialRecord);
+                journal.StorageError is not null, journal.TrailingPartialRecord) with { Session = journal.Session };
             return simulator ? CorrelateSimulator(report, observe =>
             {
                 if (ProxyJournalReader.ReadSimulator(path, observe, cancellation) != journal)
@@ -116,6 +132,7 @@ public static class GuidedActivity
         var report = collector.Finish(archive.Entries.Any(entry => entry.Kind == "proxy-session"),
             archive.LostEvents, false, false, false) with
         {
+            Session = archive.Id,
             IsPractice = archive.Entries.Count > 0 && archive.Entries[0].Detail == PracticeEvidence.ScriptedProvenance
         };
         return report.IsProxy ? DecodeProxy(report,
@@ -197,6 +214,8 @@ public static class GuidedActivity
             {
                 Whole = whole.Snapshot(),
                 Investigations = Array.AsReadOnly(intervals.Select(interval => interval.Snapshot()).ToArray()),
+                UnsupportedStreams = decoded.UnsupportedStreams,
+                UnconfirmedForwardBytes = decoded.UnconfirmedForwardBytes,
                 ProxyAnalysisNotice = $"{decoded.UnsupportedStreams:N0} unsupported streams; " +
                     $"{decoded.UnconfirmedForwardBytes:N0} received bytes without recorded forwarding. " +
                     "Decoded results cover retained recognizable requests only."

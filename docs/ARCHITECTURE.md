@@ -8,7 +8,7 @@ XBDM Bridge is a Windows desktop proxy that sits between an existing Xbox 360 to
 | --- | --- | --- |
 | `XbdmBridge.Core` | `net10.0` | Typed IDs, traffic metadata, loopback listener options, research paths, storage choice and capture catalog discovery. No project dependencies. |
 | `XbdmBridge.Server` | `net10.0` | The relay, the capture recorder and journal, and every offline reader and analysis. References Core. No WPF, COM or SDK dependency. |
-| `XbdmBridge.Cli` | `net10.0` | Offline-only commands covering every offline desktop feature, calling the same Server code; see `--help`. Commands work on a research root: `--root` (relative to the current directory), or by default the root the desktop app would resolve from the CLI's own folder and its `storage.local.json`, so a published app and CLI share storage. Output from recordings has control characters replaced. Private exports require `--confirm-private`. The former `serve` command is retired and exits 1. |
+| `XbdmBridge.Cli` | `net10.0` | Foreground capture and offline commands using the same Server code as the desktop. Commands use `--root` or the desktop storage choice from the CLI folder. Text output neutralizes control characters. JSON output escapes them. Private exports require `--confirm-private`. The former `serve` command is retired and exits 1. |
 | `XbdmBridge.App` | `net10.0-windows` | The WPF desktop app. Uses Server; keeps sockets and wire framing out of UI code. |
 | `XbdmBridge.Tests` | `net10.0` | xUnit tests for Core, Server and CLI, using synthetic data and loopback sockets only. |
 | `XbdmBridge.App.Tests` | `net10.0-windows` | xUnit tests for desktop logic: capture lifecycle, setup validation, preferences, row formatting, deletion eligibility and error reporting, using temporary folders and loopback sockets only. No windows are shown. |
@@ -17,9 +17,11 @@ Windows is the only supported platform. The headless projects target plain `net1
 
 ## Relay
 
-`CaptureProxy` listens on loopback only and forwards each accepted client to one explicitly selected target: a private IPv4 console address (10/8, 172.16/12, 192.168/16) or a loopback mock on a different port. Starting a capture in the desktop app is the authorization action; nothing connects upstream on its own.
+`CaptureProxy` listens on loopback only and forwards each accepted client to one explicitly selected target: a private IPv4 console address (10/8, 172.16/12, 192.168/16) or a loopback mock on a different port. Each desktop or CLI start authorizes the target. An incoming client triggers the upstream connection.
 
 Two bounded byte pumps per connection move bytes unchanged in each direction. Received bytes are recorded before they are forwarded, and successful sends are recorded separately. Half-close, cancellation, connection limits and deterministic teardown are preserved. The relay never consults a decoder, parser or command catalog, so unknown commands and opaque binary traffic pass through untouched.
+
+The CLI reads investigation controls from standard input. It uses the same markers as the desktop and obtains their sequence numbers under the recorder lock. Shutdown waits for the relay to stop and the journal to close before reporting finalization. CLI transfer copies use explicit retention commands.
 
 ## Recording
 
@@ -34,11 +36,13 @@ All analysis reads stopped recordings and never touches the network.
 - **Readers.** `ProxyJournalReader` streams and validates JSONL journals with bounded buffers. `ProxyCaptureReader` dispatches between journals and portable archives.
 - **Discovery.** `ProxyDiscovery` rebuilds request/response transactions per connection for the framing families that recorded evidence supports. When the next boundary cannot be established it stops interpreting that stream and reports where, leaving the raw events available.
 - **Views over the evidence.** Paged transactions, raw events with filters, capture search, activity summaries, overview counts, recorded command comparison and an allowlisted coverage export are separate bounded projections over the same readers.
+- **Transaction queries.** The CLI shares the transaction decoder with the desktop. Filters inspect the bounded request line before the decoder emits a preview. An investigation query first resolves the same event interval as Activity, then checks the journal summary again after decoding. The CLI projects the selected page into versioned JSON on request.
+- **Raw ranges.** The event reader validates the recording and selects an exact interval from one connection and direction. It returns up to 65,536 bytes with their source event slices, including bytes split across events or located between other requests.
 - **Reference.** `CommandReference` is an offline catalog of command explanations used by the Reference workspace and the recording inspector. It never affects the relay.
 
 ## Retained files
 
-After a capture stops, and unless the user turned file copies off, `AutomaticFileRetention` can extract GETFILE downloads and SENDFILE uploads from the recording into `captures-local/retained-downloads`. Each artifact keeps its session, connection, remote path, direction, length, hash, source range and completeness. Partial transfers stay labeled partial. `RetainedFileCatalog` and `FileTransferExplorer` read these artifacts back. Payloads are untrusted, never executed, and leave the machine only through an explicit local export.
+After a desktop capture stops, and unless the user turned file copies off, `AutomaticFileRetention` can extract GETFILE downloads and SENDFILE uploads from the recording into `captures-local/retained-downloads`. Each artifact keeps its session, connection, remote path, direction, length, hash, source range and completeness. Partial transfers stay labeled partial. `RetainedFileCatalog` and `FileTransferExplorer` read these artifacts back. Payloads are untrusted, never executed, and leave the machine only through an explicit local export.
 
 ## Desktop app
 

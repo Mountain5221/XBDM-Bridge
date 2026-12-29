@@ -26,7 +26,7 @@ Before reporting a bug, review the error text and share only a short, redacted e
 
 ## Export and cleanup
 
-Stopping capture can save copies of transferred files automatically. Turning that off skips the copies only; the journal still contains the file contents. Treat those files as untrusted and never run them. An export creates another copy at the destination you select. CLI output, terminal logs and screenshots can also reveal sensitive information.
+The desktop app can save separate copies of transferred files automatically when capture stops. CLI capture saves the journal. The journal still contains file contents when you skip separate copies. Treat those files as untrusted and never run them. An export creates another copy at the destination you select. CLI output, terminal logs and screenshots can also reveal sensitive information. JSON can include local paths, investigation names, command arguments, memory previews and exact bytes. Keep agent transcripts private.
 
 To remove local data, stop capture and close the app. Review the relevant recording, saved files, notes and exports separately before deleting them. Removing one recording does not guarantee that every related copy is gone. Check the Recycle Bin, earlier storage locations and backups as needed.
 

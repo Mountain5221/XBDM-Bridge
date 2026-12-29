@@ -7,7 +7,7 @@ This file is for the downloaded Windows folder. Building from source is covered 
 ## What's in this folder
 
 - `XbdmBridge.App.exe`: the desktop app. Start here.
-- `XbdmBridge.Cli.exe`: the command line, for working with saved recordings.
+- `XbdmBridge.Cli.exe` provides foreground capture and offline analysis.
 - [GETTING_STARTED.md](GETTING_STARTED.md): the full user guide.
 - [TRANSPORT.md](TRANSPORT.md): how forwarding and recording behave.
 - [PRIVACY.md](PRIVACY.md) explains local data, exports and cleanup.
@@ -45,7 +45,7 @@ Recordings can contain private data from your console. Keep them private.
 
 ## Command line
 
-The command line works on saved recordings; live capture is only in the desktop app. It uses the same storage as the desktop app in this folder, so it sees the same recordings. To use another folder, pass `--root FOLDER`; `--root .` uses the current folder.
+Use the command line for [foreground capture](GETTING_STARTED.md#capture-from-the-command-line) and offline review. It uses the same storage as the desktop app in this folder, so it sees the same recordings. To use another folder, pass `--root FOLDER` or use `--root .` for the current folder.
 
 ```powershell
 cd C:\Tools\XbdmBridge

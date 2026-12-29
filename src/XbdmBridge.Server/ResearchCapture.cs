@@ -9,7 +9,10 @@ public sealed record CaptureEntry(long Sequence, DateTimeOffset At, TimeSpan Ela
 
 public readonly record struct CaptureBatch(CaptureEntry[] Entries, int RetainedCount, long LostEvents);
 public readonly record struct CaptureUsage(int Events, int EventLimit, int RawBytes, int RawLimit,
-    long LostEvents, string? JournalPath, long JournalBytes, string? StorageError);
+    long LostEvents, string? JournalPath, long JournalBytes, string? StorageError)
+{
+    public bool Finalized { get; init; }
+}
 
 public sealed class ResearchCapture
 {
@@ -67,7 +70,8 @@ public sealed class ResearchCapture
         get
         {
             lock (_gate) return new(_count, _eventLimit, _bytes, _byteLimit, _lost,
-                _journal?.Path, _journal?.BytesWritten ?? 0, _storageError);
+                _journal?.Path, _journal?.BytesWritten ?? 0, _storageError)
+                { Finalized = _journal?.Finalized == true };
         }
     }
 
@@ -182,7 +186,9 @@ public sealed class ResearchCapture
                 connection, kind, null, null, request, detail, _action));
     }
 
-    public bool Mark(string note)
+    public bool Mark(string note) => Mark(note, out _);
+
+    public bool Mark(string note, out long sequence)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(note);
         if (note.Length > 1024) throw new ArgumentOutOfRangeException(nameof(note));
@@ -190,7 +196,9 @@ public sealed class ResearchCapture
         {
             var prior = _action;
             _action = ActionMarkerId.New();
+            sequence = _count;
             if (Event(default, "action", detail: note)) return true;
+            sequence = -1;
             _action = prior;
             return false;
         }

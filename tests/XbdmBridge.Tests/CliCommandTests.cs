@@ -1,3 +1,5 @@
+using System.Text;
+using System.Text.Json;
 using XbdmBridge.Cli;
 using XbdmBridge.Core;
 using XbdmBridge.Server;
@@ -141,6 +143,173 @@ public sealed class CliCommandTests : IDisposable
         foreach (var command in CliCommands.All) Assert.Contains(command.Usage, output);
         Assert.Contains("--root FOLDER", output);
         Assert.Contains("retain-getfile", output);
+    }
+
+    [Fact]
+    public void JsonDiscoveryAndEventPagesPreserveScopeNumbersAndKeepRawBytesOptIn()
+    {
+        string journal = DownloadJournal();
+        using var catalog = JsonDocument.Parse(Run("recordings", "--search", "proxy", "--json").Out);
+        var recording = Assert.Single(catalog.RootElement.GetProperty("rows").EnumerateArray());
+        Assert.Equal(journal, recording.GetProperty("path").GetString());
+        using var activity = JsonDocument.Parse(Run("activity", journal, "--investigation", "1", "--json").Out);
+        var report = activity.RootElement;
+        Assert.Equal(1, report.GetProperty("selected").GetInt32());
+        Assert.Equal("Fetch demo file", report.GetProperty("investigations")[1].GetProperty("name").GetString());
+        Assert.Equal(1, report.GetProperty("summary").GetProperty("decoded").GetProperty("requests").GetInt32());
+        Assert.True(report.GetProperty("coverage").GetProperty("complete").GetBoolean());
+        using var events = JsonDocument.Parse(Run("events", journal, "--kind", "raw", "--take", "1", "--json").Out);
+        var root = events.RootElement;
+        Assert.Equal(report.GetProperty("session").GetString(), root.GetProperty("session").GetString());
+        Assert.Equal(1, root.GetProperty("page").GetProperty("nextSkip").GetInt32());
+        var first = root.GetProperty("rows")[0];
+        Assert.Equal("console-to-client", first.GetProperty("direction").GetString());
+        Assert.Equal(JsonValueKind.Null, first.GetProperty("hex").ValueKind);
+        using var detailed = JsonDocument.Parse(Run("events", journal, "--kind", "raw", "--take", "1", "--json", "--detail").Out);
+        Assert.Equal(Convert.ToHexString("201- connected\r\n"u8),
+            detailed.RootElement.GetProperty("rows")[0].GetProperty("hex").GetString());
+    }
+
+    [Fact]
+    public void EventRangeUsesTransactionCoordinatesAcrossChunksWithoutIncludingAdjacentCommands()
+    {
+        using var journal = new ProxyTestJournal();
+        journal.Send(false, "201- connected\r\n"u8);
+        journal.Send(true, "dbgname\r\ndmver"u8);
+        journal.Send(true, "sion\r\nbye\r\n"u8);
+        journal.Send(false, "200- demo\r\n200- build\r\n200- OK\r\n"u8);
+        journal.Close();
+        using var transactions = JsonDocument.Parse(Run("transactions", journal.Path, "--command", "dmversion", "--json").Out);
+        var row = transactions.RootElement.GetProperty("rows")[0];
+        var request = row.GetProperty("request");
+        string id = row.GetProperty("connection").GetString()!;
+        var result = Run("events", journal.Path, "--json", "--connection", id, "--direction", "client-to-console",
+            "--offset", request.GetProperty("offset").GetRawText(), "--length", request.GetProperty("bytes").GetRawText());
+        Assert.Equal(0, result.Code);
+        using var document = JsonDocument.Parse(result.Out);
+        var range = document.RootElement;
+        Assert.Equal(Convert.ToHexString("dmversion\r\n"u8), range.GetProperty("hex").GetString());
+        var sources = range.GetProperty("sources");
+        Assert.Equal(2, sources.GetArrayLength());
+        Assert.Equal(request.GetProperty("sequence").GetInt64(), sources[0].GetProperty("sequence").GetInt64());
+        Assert.Equal(request.GetProperty("endSequence").GetInt64(), sources[1].GetProperty("sequence").GetInt64());
+        var response = row.GetProperty("response");
+        using var reply = JsonDocument.Parse(Run("events", journal.Path, "--json", "--connection", id, "--direction", "console-to-client",
+            "--offset", response.GetProperty("offset").GetRawText(), "--length", response.GetProperty("bytes").GetRawText()).Out);
+        Assert.Equal(Convert.ToHexString("200- build\r\n"u8), reply.RootElement.GetProperty("hex").GetString());
+        foreach (var (offset, length) in new[] { ("0", "65537"), ("9223372036854775807", "1"), ("0", "100") })
+        {
+            var failed = Run("events", journal.Path, "--json", "--connection", id, "--direction", "client-to-console",
+                "--offset", offset, "--length", length);
+            Assert.Equal(1, failed.Code);
+            Assert.Empty(failed.Out);
+        }
+    }
+
+    [Fact]
+    public void TransactionQueryFiltersBeforePagingAndPreservesSharedEventOffsets()
+    {
+        using var journal = new ProxyTestJournal();
+        journal.Send(false, "201- connected\r\n"u8);
+        var id = Guid.NewGuid();
+        journal.Mark(GuidedActivity.StartMarker(id, "Change value"));
+        journal.Send(true, "getmem addr=0x1000 length=4\r\nsetmem addr=0x1000 data=DEADBEEF\r\nsetmem addr=0x1002 data=ABCD\r\n"u8);
+        journal.Mark(GuidedActivity.EndMarker(id));
+        journal.Send(false, "202- data\r\n01020304\r\n.\r\n200- OK\r\n200- OK\r\n"u8);
+        journal.Send(true, "setmem addr=0x1000 data=DEADBEEF\r\n"u8);
+        journal.Send(false, "200- OK\r\n"u8);
+        journal.Close();
+        var source = ProxyDiscovery.Inspect(journal.Path).Rows;
+        var result = Run("transactions", journal.Path, "--json", "--investigation", "1",
+            "--connection", source[0].Connection.ToString(), "--status", "200", "--argument", "DATA",
+            "--address", "0x1003", "--take", "1");
+        Assert.Equal(0, result.Code);
+        Assert.Empty(result.Err);
+        using var document = JsonDocument.Parse(result.Out);
+        var root = document.RootElement;
+        Assert.Equal("xbdmbridge.transactions.v1", root.GetProperty("schema").GetString());
+        Assert.True(root.GetProperty("coverage").GetProperty("complete").GetBoolean());
+        var page = root.GetProperty("page");
+        Assert.Equal(2, page.GetProperty("matchingCount").GetInt32());
+        Assert.Equal(1, page.GetProperty("nextSkip").GetInt32());
+        var row = Assert.Single(root.GetProperty("rows").EnumerateArray());
+        Assert.Equal(source[1].RequestSequence, row.GetProperty("request").GetProperty("sequence").GetInt64());
+        Assert.Equal(source[1].RequestOffset, row.GetProperty("request").GetProperty("offset").GetInt64());
+        Assert.Equal(source[1].ResponseOffset, row.GetProperty("response").GetProperty("offset").GetInt64());
+        Assert.Contains("0 match", Run("transactions", journal.Path, "--address", "0x1004").Out);
+        Assert.Contains("1 of 1", Run("transactions", journal.Path, "--argument", "data=ABCD").Out);
+        Assert.Contains("0 match", Run("transactions", journal.Path, "--connection", Guid.NewGuid().ToString()).Out);
+    }
+
+    [Fact]
+    public void AddressQueryCoversOverlappingReadsAndWritesWithoutWrappingAtTheAddressLimit()
+    {
+        using var journal = new ProxyTestJournal();
+        journal.Send(false, "201- connected\r\n"u8);
+        journal.Send(true, "getmem addr=0xfffffffc length=4\r\ngetmemex addr=0xffffffff length=1\r\n"u8);
+        journal.Send(true, "setmem addr=0xffffffff data=ABCD\r\nsetmem addr=0xfffffffe data=ABCD\r\n"u8);
+        journal.Send(false, "202- data\r\n01020304\r\n.\r\n400- error\r\n400- error\r\n200- OK\r\n"u8);
+        journal.Close();
+        var result = Run("transactions", journal.Path, "--address", "4294967295", "--skip", "1", "--take", "2", "--json");
+        Assert.Equal(0, result.Code);
+        using var document = JsonDocument.Parse(result.Out);
+        var root = document.RootElement;
+        Assert.Equal(3, root.GetProperty("page").GetProperty("matchingCount").GetInt32());
+        Assert.Equal(JsonValueKind.Null, root.GetProperty("page").GetProperty("nextSkip").ValueKind);
+        Assert.Equal(1, root.GetProperty("coverage").GetProperty("unparsedRequests").GetInt32());
+        Assert.Equal(new[] { "getmemex", "setmem" },
+            root.GetProperty("rows").EnumerateArray().Select(row => row.GetProperty("command").GetString()));
+        Assert.Contains("0 match", Run("transactions", journal.Path, "--address", "0").Out);
+    }
+
+    [Fact]
+    public void TransactionQuerySearchesBeyondPreviewAndReportsIncompleteEvidence()
+    {
+        using var journal = new ProxyTestJournal();
+        journal.Send(false, "201- connected\r\n"u8);
+        string request = "rename name=" + new string('x', 1100) + " newname=\"Hdd:\\New File.bin\"\r\n";
+        journal.Send(true, Encoding.ASCII.GetBytes(request));
+        journal.Send(false, Encoding.ASCII.GetBytes("200- " + new string('a', 1200) + "\r\n"));
+        journal.Send(true, "delete name=one name=two\r\ngetfile name=other\r\n"u8);
+        journal.Send(false, "400- error\r\n203- binary\r\n"u8);
+        journal.Close();
+        var result = Run("transactions", journal.Path, "--path", "new file", "--json");
+        Assert.Equal(0, result.Code);
+        using var document = JsonDocument.Parse(result.Out);
+        var root = document.RootElement;
+        var row = Assert.Single(root.GetProperty("rows").EnumerateArray());
+        Assert.True(row.GetProperty("request").GetProperty("previewTruncated").GetBoolean());
+        Assert.True(row.GetProperty("response").GetProperty("previewTruncated").GetBoolean());
+        var coverage = root.GetProperty("coverage");
+        Assert.False(coverage.GetProperty("complete").GetBoolean());
+        Assert.Equal(1, coverage.GetProperty("unparsedRequests").GetInt32());
+        Assert.Equal(1, coverage.GetProperty("unresolvedRequests").GetInt32());
+        Assert.Contains("unresolved_requests", root.GetProperty("warnings").EnumerateArray().Select(w => w.GetString()));
+    }
+
+    [Fact]
+    public void TransactionQueryRejectsInvalidFiltersAndMarksPartialDownloads()
+    {
+        string path = DownloadJournal();
+        foreach (var (option, value) in new[] { ("--address", "0x100000000"), ("--status", "1000"),
+            ("--argument", "=value"), ("--investigation", "2"), ("--connection", "bad"), ("--path", "") })
+        {
+            var failure = Run("transactions", path, "--json", option, value);
+            Assert.Equal(1, failure.Code);
+            Assert.Empty(failure.Out);
+            Assert.NotEmpty(failure.Err);
+        }
+        using var journal = new ProxyTestJournal();
+        journal.Send(false, "201- connected\r\n"u8);
+        journal.Send(true, "getfile name=Hdd:\\demo.bin\r\n"u8);
+        journal.Send(false, FileDownloadFrame([1, 2, 3])[..^1]);
+        journal.Close();
+        using var document = JsonDocument.Parse(Run("transactions", journal.Path, "--json").Out);
+        var root = document.RootElement;
+        Assert.False(root.GetProperty("coverage").GetProperty("complete").GetBoolean());
+        var row = Assert.Single(root.GetProperty("rows").EnumerateArray());
+        Assert.Equal("0102", row.GetProperty("binaryPreviewHex").GetString());
+        Assert.Equal("Unresolved: stream ended", row.GetProperty("outcome").GetString());
     }
 
     [Fact]

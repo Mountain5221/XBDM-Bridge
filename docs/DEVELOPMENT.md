@@ -15,7 +15,7 @@ Or run the individual stages:
     dotnet run --project src/XbdmBridge.Cli -c Release --no-build -- --help
     dotnet run --project src/XbdmBridge.Cli -c Release --no-build -- --version
 
-On Windows, run the desktop app with `dotnet run --project src/XbdmBridge.App -c Release --no-build`. The CLI provides the offline desktop features (run `--help` for the list) plus recorded comparisons and retained-file extraction; live capture stays in the desktop app. The retired `serve` command exits 1 with a diagnostic; help and version exit 0. The validation script checks these exit codes, help/version output, and representative ignore paths. Restore requires NuGet access. The test suite requires no Xbox SDK/runtime binaries or Xbox.
+On Windows, run the desktop app with `dotnet run --project src/XbdmBridge.App -c Release --no-build`. The CLI provides foreground capture, offline analysis, recorded comparisons and retained-file extraction. The retired `serve` command exits 1 with a diagnostic; help and version exit 0. The validation script checks these exit codes, help/version output, and representative ignore paths. Restore requires NuGet access. The CLI capture test runs a child process against a loopback mock and verifies its finalized journal. The test suite requires no Xbox SDK/runtime binaries or Xbox.
 
 ## Publishing
 

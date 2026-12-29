@@ -1,6 +1,6 @@
 # XBDM Bridge
 
-Record the traffic between an Xbox 360 tool and a console, then inspect each request and reply offline. The Windows desktop app forwards bytes unchanged and saves both directions locally. The command line lets you explore saved recordings.
+Record the traffic between an Xbox 360 tool and a console, then inspect each request and reply offline. The Windows desktop app and CLI forward bytes unchanged and save both directions locally.
 
 **[Download v1.2.0 for Windows x64](https://github.com/Mountain5221/XBDM-Bridge/releases/download/v1.2.0/XbdmBridge-1.2.0-win-x64.zip)** · [Release notes](https://github.com/Mountain5221/XBDM-Bridge/releases/tag/v1.2.0) · [SHA-256 checksum](https://github.com/Mountain5221/XBDM-Bridge/releases/download/v1.2.0/XbdmBridge-1.2.0-win-x64.zip.sha256)
 
@@ -29,7 +29,7 @@ For 64-bit Windows 10 or 11. The ZIP includes .NET. Verify the checksum and extr
 
 *The same recording in **Transactions**. None of the eight requests changes anything on the console.*
 
-See the [capture guide](docs/GETTING_STARTED.md) for storage options, notes and CLI examples.
+See the [capture guide](docs/GETTING_STARTED.md) for storage options and notes. The [CLI capture guide](docs/GETTING_STARTED.md#capture-from-the-command-line) explains how to mark actions from a terminal or an agent.
 
 ## How it works
 
@@ -54,7 +54,7 @@ pwsh -NoProfile -File ./scripts/validate.ps1
 dotnet run --project src/XbdmBridge.App -c Release --no-build
 ```
 
-For offline CLI help, run `dotnet run --project src/XbdmBridge.Cli -c Release --no-build -- --help`. See [Development](docs/DEVELOPMENT.md) for testing and self-contained packaging.
+For CLI help, run `dotnet run --project src/XbdmBridge.Cli -c Release --no-build -- --help`. See [transaction queries](docs/GETTING_STARTED.md#search-proxy-transactions) for filtering recorded requests and reading JSON output, and [Development](docs/DEVELOPMENT.md) for testing and self-contained packaging.
 
 ## Project status
 

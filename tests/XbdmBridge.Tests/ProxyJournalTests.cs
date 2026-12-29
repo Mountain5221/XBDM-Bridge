@@ -94,6 +94,7 @@ public sealed class ProxyJournalTests
         Assert.Equal(2L, capture.LostEvents);
         Assert.Contains("disk full", capture.Usage.StorageError!);
         capture.CompleteJournal();
+        Assert.False(capture.Usage.Finalized);
     }
 
     [Fact]
@@ -108,6 +109,7 @@ public sealed class ProxyJournalTests
         Assert.Equal(1, capture.Usage.Events);
         Assert.Equal(1L, capture.LostEvents);
         capture.CompleteJournal();
+        Assert.True(capture.Usage.Finalized);
         var lines = System.Text.Encoding.UTF8.GetString(stream.ToArray()).Split('\n', StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal(3, lines.Length);
         using var footer = JsonDocument.Parse(lines[^1]);

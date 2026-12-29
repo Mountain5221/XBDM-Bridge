@@ -7,7 +7,8 @@ namespace XbdmBridge.Cli;
 /// <summary>State shared by one command run. Output from recordings is untrusted and is written
 /// through <see cref="Line"/> or <see cref="Block"/>, which neutralize terminal control characters.</summary>
 internal sealed record CliContext(TextWriter Output, TextWriter Error, ResearchPaths Paths,
-    string CurrentDirectory, string LocalApplicationData, CancellationToken Cancellation, Func<string?> StorageNotice)
+    string CurrentDirectory, string LocalApplicationData, CancellationToken Cancellation, Func<string?> StorageNotice,
+    TextReader Input)
 {
     public string FullPath(string path) => Path.GetFullPath(path, CurrentDirectory);
     public string RetainedDirectory => Path.Combine(Paths.Captures, "retained-downloads");
@@ -42,8 +43,7 @@ internal sealed record CliContext(TextWriter Output, TextWriter Error, ResearchP
 internal sealed record CliCommand(string Name, string Usage, string Summary, string Failure,
     Func<CliContext, IReadOnlyList<string>, int> Run);
 
-/// <summary>Offline commands matching the desktop app's features. Each calls the same Server code
-/// the desktop uses. Live capture is not offered: the charter keeps the CLI offline.</summary>
+/// <summary>CLI entry points use the same relay and recording readers as the desktop.</summary>
 internal static class CliCommands
 {
     private const string PrivateExportWarning = "Export writes private raw bytes without redaction. The payload may contain sensitive data. Partial bytes are not a complete file. Do not execute exported data.";
@@ -51,18 +51,23 @@ internal static class CliCommands
 
     public static IReadOnlyList<CliCommand> All { get; } =
     [
-        new("recordings", "recordings [--search TEXT]",
+        new("capture", "capture --target IPV4 [--target-port N] [--port N] [--connections N] [--json]",
+            "Start an authorized loopback relay. Send begin NAME, finish or stop on stdin. EOF or Ctrl+C stops capture.",
+            "Cannot capture", CaptureCommand.Run),
+        new("recordings", "recordings [--search TEXT] [--json]",
             "List recordings in the research root's captures-local and sessions-local folders.", "Cannot list recordings", Recordings),
         new("overview", "overview RECORDING",
             "Show a recording's source, completeness, gaps and counts.", "Cannot open recording", Overview),
-        new("activity", "activity RECORDING [--investigation NUMBER]",
+        new("activity", "activity RECORDING [--investigation NUMBER] [--json]",
             "Summarize activity for the whole recording or one named investigation.", "Cannot summarize recording", Activity),
         new("analyze", "analyze RECORDING [--coverage FILE.json]",
             "Analyze proxy commands offline; optionally export aggregate command coverage.", "Command analysis failed", Analyze),
-        new("transactions", "transactions RECORDING [--command TEXT] [--marker TEXT] [--skip N] [--take N]",
-            "Browse decoded proxy request and response pairs.", "Cannot browse transactions", Transactions),
-        new("events", "events RECORDING [--kind KIND] [--connection GUID] [--marker TEXT] [--from N] [--to N] [--skip N] [--take N] [--detail]",
-            "Browse original proxy events; --detail adds each event's hex dump.", "Cannot browse events", Events),
+        new("transactions", "transactions RECORDING [--command TEXT] [--marker TEXT] [--connection GUID] [--investigation N]\n" +
+            "    [--status N] [--argument NAME[=VALUE]] [--address ADDRESS] [--path TEXT] [--skip N] [--take N] [--json]",
+            "Search decoded proxy requests and replies. Filters combine before paging. JSON includes private previews.", "Cannot browse transactions", Transactions),
+        new("events", "events RECORDING [--kind KIND] [--connection GUID] [--marker TEXT] [--from N] [--to N] [--skip N] [--take N] [--detail] [--json]\n" +
+            "events RECORDING --connection GUID --direction client-to-console|console-to-client --offset N --length N [--json]",
+            "Browse original events or read exactly 1–65536 bytes from one stream. --detail includes private event bytes.", "Cannot browse events", Events),
         new("timeline", "timeline ARCHIVE [--transactions] [--search TEXT] [--connection PREFIX] [--skip N] [--take N]",
             "Browse a portable archive's events or transactions, including local notes.", "Cannot open archive", Timeline),
         new("commands", "commands [QUERY]",
@@ -93,10 +98,15 @@ internal static class CliCommands
 
     private static int Recordings(CliContext c, IReadOnlyList<string> args)
     {
-        var a = CliArguments.Parse(args, 0, 0, ["search"]);
+        var a = CliArguments.Parse(args, 0, 0, ["search"], ["json"]);
         string search = a.Text("search").Trim();
         var catalog = CaptureCatalog.Discover(c.Paths, c.Cancellation);
         var rows = catalog.Entries.Where(entry => search.Length == 0 || entry.Matches(search)).ToArray();
+        if (a.Flag("json"))
+        {
+            RecordingJson.Recordings(c, rows, catalog.Truncated);
+            return 0;
+        }
         c.Line($"Research root: {c.Paths.Root}");
         if (c.StorageNotice() is { } notice) c.Line(notice);
         if (rows.Length == 0)
@@ -123,10 +133,15 @@ internal static class CliCommands
 
     private static int Activity(CliContext c, IReadOnlyList<string> args)
     {
-        var a = CliArguments.Parse(args, 1, 1, ["investigation"]);
+        var a = CliArguments.Parse(args, 1, 1, ["investigation"], ["json"]);
         var report = GuidedActivity.Read(c.FullPath(a.Positional[0]), c.Cancellation);
         var scopes = new[] { report.Whole }.Concat(report.Investigations).ToArray();
         int selected = (int)a.Number("investigation", 0, 0, scopes.Length - 1);
+        if (a.Flag("json"))
+        {
+            RecordingJson.Activity(c, report, scopes, selected);
+            return 0;
+        }
         c.Line(report.Truncated
             ? $"Showing the first {GuidedActivity.MaxInvestigations - 1} investigations and the latest. Intermediate entries omitted."
             : $"{report.Investigations.Count:N0} named investigation{(report.Investigations.Count == 1 ? "" : "s")}");
@@ -179,12 +194,33 @@ internal static class CliCommands
 
     private static int Transactions(CliContext c, IReadOnlyList<string> args)
     {
-        var a = CliArguments.Parse(args, 1, 1, ["command", "marker", "skip", "take"]);
+        var a = CliArguments.Parse(args, 1, 1,
+            ["command", "marker", "connection", "investigation", "status", "argument", "address", "path", "skip", "take"],
+            ["json"]);
         long skip = a.Number("skip", 0, 0, long.MaxValue);
         int take = (int)a.Number("take", 100, 1, 200);
-        var page = ProxyDiscovery.Inspect(c.FullPath(a.Positional[0]), a.Text("command"), a.Text("marker"),
-            skip, take, c.Cancellation);
+        Guid? connection = null;
+        if (a.Optional("connection") is { } id)
+        {
+            if (!Guid.TryParse(id, out var parsed)) throw new CliUsageException("Enter a full connection GUID.");
+            connection = parsed;
+        }
+        var filter = new ProxyTransactionFilter(a.Text("command"), a.Text("marker"), connection,
+            (int?)a.OptionalNumber("status", 0, 999),
+            (int)a.Number("investigation", 0, 0, GuidedActivity.MaxInvestigations),
+            a.Optional("argument"), ParseAddress(a.Optional("address")), a.Optional("path"));
+        var page = ProxyDiscovery.Query(c.FullPath(a.Positional[0]), filter, skip, take, c.Cancellation);
+        if (a.Flag("json"))
+        {
+            TransactionJson.Write(c, page, filter.Investigation, take);
+            return 0;
+        }
         WriteJournal(c, page.Report.Journal);
+        if (page.Scope is { } scope) c.Line(scope.Label);
+        if (page.Report.UnsupportedStreams > 0)
+            c.Line($"Decoding stopped on {page.Report.UnsupportedStreams} streams. Check raw events for missing requests.");
+        if (page.UnparsedRequests > 0)
+            c.Line($"Skipped {page.UnparsedRequests} requests with unreadable arguments or invalid memory ranges.");
         c.Line(page.Rows.Count == 0
             ? $"No transactions on this page; {page.MatchingCount:N0} match."
             : $"Transactions {skip + 1:N0}–{skip + page.Rows.Count:N0} of {page.MatchingCount:N0}");
@@ -204,14 +240,36 @@ internal static class CliCommands
         return 0;
     }
 
+    private static uint? ParseAddress(string? text)
+    {
+        if (text is null) return null;
+        if (text.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+        {
+            if (uint.TryParse(text.AsSpan(2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint hex))
+                return hex;
+        }
+        else if (uint.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out uint number))
+            return number;
+        throw new CliUsageException("Enter a 32-bit address in decimal or 0x-prefixed hexadecimal.");
+    }
+
     private static int Events(CliContext c, IReadOnlyList<string> args)
     {
-        var a = CliArguments.Parse(args, 1, 1, ["kind", "connection", "marker", "from", "to", "skip", "take"], ["detail"]);
+        var a = CliArguments.Parse(args, 1, 1,
+            ["kind", "connection", "marker", "from", "to", "skip", "take", "direction", "offset", "length"],
+            ["detail", "json"]);
+        if (a.Optional("direction") is not null || a.Optional("offset") is not null || a.Optional("length") is not null)
+            return EventRange(c, a);
         var filter = new ProxyEventFilter(a.Text("kind"), a.Text("connection"), a.Text("marker"),
             a.OptionalNumber("from", 0, long.MaxValue), a.OptionalNumber("to", 0, long.MaxValue));
         long skip = a.Number("skip", 0, 0, long.MaxValue);
         int take = (int)a.Number("take", ProxyRawEvents.MaxPageSize, 1, ProxyRawEvents.MaxPageSize);
         var page = ProxyRawEvents.Browse(c.FullPath(a.Positional[0]), filter, skip, take, c.Cancellation);
+        if (a.Flag("json"))
+        {
+            RecordingJson.Events(c, page, take, a.Flag("detail"));
+            return 0;
+        }
         WriteJournal(c, page.Journal);
         c.Line(page.Rows.Count == 0
             ? $"No events on this page; {page.MatchingCount:N0} match."
@@ -232,6 +290,36 @@ internal static class CliCommands
                 c.Block(ProxyRawEvents.HexDump(entry).TrimEnd(), "    ");
             }
             else c.Line("    No raw bytes in this event.");
+        }
+        return 0;
+    }
+
+    private static int EventRange(CliContext c, CliArguments a)
+    {
+        if (a.Flag("detail") || a.Optional("kind") is not null || a.Optional("marker") is not null ||
+            a.Optional("from") is not null || a.Optional("to") is not null ||
+            a.Optional("skip") is not null || a.Optional("take") is not null)
+            throw new CliUsageException("Byte ranges cannot be combined with event filters, paging or --detail.");
+        if (!Guid.TryParse(a.Text("connection"), out var connection) || connection == Guid.Empty)
+            throw new CliUsageException("Give a full connection GUID with --connection.");
+        var direction = a.Text("direction") switch
+        {
+            "client-to-console" => TrafficDirection.ClientToSimulator,
+            "console-to-client" => TrafficDirection.SimulatorToClient,
+            _ => throw new CliUsageException("Use --direction client-to-console or console-to-client.")
+        };
+        long offset = a.OptionalNumber("offset", 0, long.MaxValue) ?? throw new CliUsageException("Give --offset.");
+        int length = (int)(a.OptionalNumber("length", 1, ProxyRawEvents.MaxRangeBytes) ??
+            throw new CliUsageException("Give --length."));
+        var range = ProxyRawEvents.ReadRange(c.FullPath(a.Positional[0]), connection, direction, offset, length, c.Cancellation);
+        if (a.Flag("json")) RecordingJson.Range(c, range, connection, direction, offset);
+        else
+        {
+            WriteJournal(c, range.Journal);
+            c.Line($"{connection} · {a.Text("direction")} · offset {offset} · {length} bytes");
+            foreach (var source in range.Sources)
+                c.Line($"#{source.Sequence} · offset {source.Offset} · {source.Length} bytes");
+            c.Line(range.Hex);
         }
         return 0;
     }

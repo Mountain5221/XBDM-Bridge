@@ -54,7 +54,7 @@ The library lists the 200 most recently modified recordings in each of the captu
 
 ## Command line
 
-The CLI does everything the desktop app does with saved recordings: list and open them, read activity, transactions, raw events and file requests, export command coverage, manage saved files and archive notes, search the command reference, and change the storage setting. Live capture stays in the desktop app.
+Use the CLI to capture a session, inspect saved recordings, manage file copies and notes, search the command reference and change the storage setting.
 
 In a published folder, run `XbdmBridge.Cli.exe` next to `XbdmBridge.App.exe`. From a source checkout, use `dotnet run --project src/XbdmBridge.Cli -c Release -- <command>`. Run `--help` for every command and option, and `--version` for the version.
 
@@ -69,9 +69,80 @@ In a published folder the CLI uses the same storage as the desktop app, the **Ac
 .\XbdmBridge.Cli.exe --root D:\OtherRecordings recordings
 ```
 
-`recordings` prints each recording's full path; pass that path to the other commands. Without `--investigation`, `activity` lists the investigations and summarizes the whole recording. `transactions`, `events` and `timeline` show one page at a time (up to 100 or 200 rows); use `--skip` and `--take` to move through longer recordings. For portable archives, use `timeline` instead of `transactions` and `events`, and `notes` and `note` for local notes.
+`recordings` prints each recording's full path. Pass that path to the other commands. Without `--investigation`, `activity` lists the investigations and summarizes the whole recording. `transactions`, `events` and `timeline` show one page at a time (up to 100 or 200 rows). Use `--skip` and `--take` to move through longer recordings. For portable proxy archives, you can use `transactions` and `events`. For older simulator archives, use `timeline`. Use `notes` and `note` for local archive notes.
 
 To practice without a console, run `practice`: it saves the same made-up recording as **Help → Open practice recording** and prints its path. Then try `activity <path> --investigation 1`.
+
+### Capture from the command line
+
+Start a foreground capture with the target you authorize for this session. The example uses a loopback mock listening on port 7310. For a console, supply its private IPv4 address with `--target`. Both `--target-port` and the local `--port` default to 730. Set the local port to 0 to let Windows choose an available port. Use `--connections` to set the limit from 1 to 64 (default 16).
+
+```powershell
+.\XbdmBridge.Cli.exe capture --target 127.0.0.1 --target-port 7310 --port 0 --json
+```
+
+Wait for `ready`, point your tool at its `listener`, then send one line at a time to the same process on standard input. For an agent, keep the input pipe open and read each acknowledgement before moving on. For a terminal, omit `--json` for text output.
+
+1. Enter `begin "Idle baseline"` and wait while the tool is idle. Enter `finish`.
+2. Enter `begin "Read version"`, perform the action in the tool, then enter `finish`.
+3. Enter `stop` and wait for `stopped`. Ctrl+C or closing standard input also stops capture. If an investigation is open, the journal records it as unfinished.
+
+With `--json`, output is one `xbdmbridge.capture.v1` object per line. The `type` identifies the message.
+
+- `ready` gives the session ID, local listener, port, connection limit and journal `path`. The relay connects upstream when a client connects.
+- `begin` and `finish` include the investigation number, name and marker coordinates. Names can have up to 128 printable characters. Finish each investigation before starting the next. The CLI allows 200 per capture.
+- `error` reports a rejected control line. Correct the command in the same process. Startup failures use standard error and exit code 1.
+- `stopped` gives the path, stop reason, investigation list, refusal count, retained event and byte counts, gaps, storage error and finalization status. `complete` covers journal health. Check the individual `finished` flags and the offline decoder warnings too. A recording fault or gap gives exit code 1.
+
+Pass the stopped journal's `path` to `transactions` with the desired `--investigation` number. CLI capture stores the journal in `captures-local`. Use `retain-all` or `save-file` later for separate transfer copies.
+
+### Find recordings and investigations with JSON
+
+Use `recordings --json` for `xbdmbridge.recordings.v1`. Each row gives the full `path`, display name, source hint and UTC timestamps. The catalog uses filenames for hints and reports `truncated` if it reached its per-folder limit.
+
+Use `activity RECORDING --json` for `xbdmbridge.activity.v1`. The `investigations` list includes the whole recording as number 0. Each row includes the name, event interval and finish state. `summary` covers the selected number, including command counts, first request sequences and decoded outcomes where available. Use `--investigation N` to select a named interval. Check `coverage` and `warnings` for missing evidence or incomplete decoding.
+
+### Search proxy transactions
+
+Use `transactions` on a stopped proxy journal or a portable proxy archive. The practice recording uses the older simulator format, so use `timeline --transactions` for that sample. The following PowerShell examples use a synthetic proxy recording.
+
+```powershell
+$recording = 'demo.jsonl'
+.\XbdmBridge.Cli.exe activity $recording
+.\XbdmBridge.Cli.exe transactions $recording --investigation 1 --address 0x1003 --json
+.\XbdmBridge.Cli.exe transactions $recording --command setmem --argument data=ABCD --status 200
+.\XbdmBridge.Cli.exe transactions $recording --path 'Hdd:\Demo Files' --json
+```
+
+All filters must match before paging. Each call scans the recording and returns up to 100 matches by default, or 1–200 with `--take`. Rows follow decoder emission order. To follow request order within a page, sort by request sequence and then stream offset.
+
+- `--investigation N` uses the number from `activity`. Zero selects the whole recording. The first byte of the request determines membership, even if the reply arrives later. `--marker TEXT` matches the request's marker label or `#N` for its event sequence.
+- `--command TEXT` matches part of the command name. `--connection GUID` selects one full connection ID. `--status N` matches the recorded reply code, including the terminal code when an upload reaches it. Check the outcome for partial replies.
+- `--argument NAME` matches a flag or named argument. `--argument NAME=VALUE` matches the exact, case-sensitive value after removing XBDM quoting. Names are case-insensitive. Argument filters inspect the full decoded request, including text beyond the preview.
+- `--address ADDRESS` matches a byte inside the requested range of `getmem`, `getmemex` or `setmem`. Use decimal or `0x` hexadecimal. The range starts at `addr` and spans `length` bytes for reads or the number of hex byte pairs in `data` for writes. A match describes a request, even when the reply reports an error.
+- `--path TEXT` searches console paths in file and directory requests, including either side of a rename. Command, marker and path text searches ignore case. Paths are compared as recorded.
+
+**Keep JSON private.** `--json` prints one `xbdmbridge.transactions.v1` object with private request, reply and binary previews. Errors return exit code 1 with a diagnostic on standard error. A successful query can have zero matches or incomplete evidence.
+
+- `page.matchingCount` counts decoded matches across the recording. Pass `page.nextSkip` to `--skip` with the same filters until it is null.
+- `coverage.complete` is true when `warnings` is empty. Coverage includes recording-wide gaps, missing footers, storage faults, decoder stops, unresolved requests and unconfirmed forwarding. `coverage.unparsedRequests` counts candidates skipped because the arguments or requested memory range could not be parsed. Portable archives lack a journal footer. An unfinished selected investigation also produces a warning.
+- Each row identifies its connection and the request and response start and end event sequences. Offsets count bytes from the start of the corresponding direction on that connection. Use `events RECORDING --from N --to N --detail` to inspect an original event. A missing response is null. Text previews hold up to 1,024 characters and `binaryPreviewHex` holds up to 64 payload bytes. Check the truncation flags and the outcome before interpreting them.
+
+For a changing game value, compare the requests covering its address across a baseline and an action. A write request and a later read can show what the tool asked for and what the console returned. Game code can also change memory without generating any XBDM traffic.
+
+### Read exact bytes from a recording
+
+`events RECORDING --json` returns `xbdmbridge.events.v1` with event coordinates, connection, direction, timestamps, marker, summary and the same paging fields as `transactions`. Add `--detail` to include the full event detail and raw hex. Raw event coverage describes the journal independently of command decoding.
+
+To verify a request or reply, use the transaction's `connection` and the corresponding `offset` and `bytes` fields. This example reads the first matching request, even if it spans multiple events or shares an event with other commands.
+
+```powershell
+$result = .\XbdmBridge.Cli.exe transactions $recording --investigation 2 --take 1 --json | ConvertFrom-Json
+$row = $result.rows[0]
+.\XbdmBridge.Cli.exe events $recording --connection $row.connection --direction client-to-console --offset $row.request.offset --length $row.request.bytes --json
+```
+
+For a recorded reply, use `console-to-client` and the `response` coordinates. The exact range mode returns `xbdmbridge.event-range.v1` with `hex` and a `sources` list of event sequences, stream offsets and lengths. It accepts 1–65,536 bytes per call. Split larger ranges into consecutive calls. An unavailable or ambiguous range exits 1 without returning partial bytes. Use this mode separately from event paging, filters and `--detail`. Keep these bytes private.
 
 Run `retain-all <recording file>` for the same bounded scan as **Stop & review**. It returns exit code 1 if the scan fails, stops early, or reaches a limit. Check the summary for copies already saved and connections the decoder couldn't read. Use `save-file <recording file> <request sequence>` for one transfer, adding its request offset when several transfers start in the same event.
 

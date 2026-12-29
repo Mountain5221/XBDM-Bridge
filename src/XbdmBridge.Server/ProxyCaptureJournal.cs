@@ -20,6 +20,7 @@ internal sealed class ProxyCaptureJournal
     private bool _failed;
     public string Path { get; }
     public long BytesWritten { get; private set; }
+    public bool Finalized { get; private set; }
 
     internal ProxyCaptureJournal(string directory, SessionId session, bool simulator = false)
         : this(Create(directory, session, simulator), session, FileLimit, simulator) { }
@@ -86,6 +87,7 @@ internal sealed class ProxyCaptureJournal
                 WriteLine(new { kind = "journal-end", retainedEvents, rawBytes, lostEvents, storageError },
                     reserveFooter: false);
                 if (_stream is FileStream file) file.Flush(flushToDisk: true);
+                Finalized = true;
             }
         }
         finally { _stream.Dispose(); }
