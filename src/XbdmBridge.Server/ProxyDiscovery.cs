@@ -30,11 +30,16 @@ public sealed record ProxyTransactionRow(string Command, string RequestPreview, 
     int? Status, string Outcome, long PayloadBytes, string ResponsePreview, string BinaryPreview)
 {
     public ProxyUploadRange? Upload { get; init; }
+    public bool ResponsePreviewTruncated { get; init; }
     public double? DurationMs => ResponseElapsed is { } end ? (end - RequestElapsed).TotalMilliseconds : null;
 }
 
 public sealed record ProxyTransactionPage(ProxyDiscoveryReport Report,
-    IReadOnlyList<ProxyTransactionRow> Rows, long MatchingCount, long Skip);
+    IReadOnlyList<ProxyTransactionRow> Rows, long MatchingCount, long Skip)
+{
+    public ActivityInterval? Scope { get; init; }
+    public long UnparsedRequests { get; init; }
+}
 
 public static class ProxyDiscovery
 {
@@ -52,25 +57,33 @@ public static class ProxyDiscovery
     }
 
     public static ProxyTransactionPage Inspect(string path, string command = "", string marker = "",
+        long skip = 0, int take = 200, CancellationToken cancellation = default) =>
+        Query(path, new(command, marker), skip, take, cancellation);
+
+    public static ProxyTransactionPage Query(string path, ProxyTransactionFilter filter,
         long skip = 0, int take = 200, CancellationToken cancellation = default)
     {
-        ArgumentNullException.ThrowIfNull(command);
-        ArgumentNullException.ThrowIfNull(marker);
-        if (skip < 0 || take is < 1 or > 200 || command.Length > 64 || marker.Length > 1024)
+        ArgumentNullException.ThrowIfNull(filter);
+        filter.Validate();
+        if (skip < 0 || take is < 1 or > 200)
             throw new ArgumentOutOfRangeException(nameof(take), "Invalid transaction page or filter.");
-        long matches = 0;
+        cancellation.ThrowIfCancellationRequested();
+        using var lease = filter.Investigation > 0
+            ? new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read) : null;
+        var (scope, original) = filter.Investigation > 0
+            ? GuidedActivity.SelectProxyScope(path, filter.Investigation, cancellation)
+            : (null, null);
+        long matches = 0, unparsed = 0;
         var rows = new List<ProxyTransactionRow>(take);
-        var decoder = new Decoder(row =>
+        var decoder = new Decoder((row, line) =>
         {
-            if (command.Length != 0 && !row.Command.Contains(command, StringComparison.OrdinalIgnoreCase)) return;
-            if (marker.Length != 0 &&
-                !row.Marker.Contains(marker, StringComparison.OrdinalIgnoreCase) &&
-                !(row.MarkerSequence is long seq && marker == "#" + seq)) return;
+            if (!filter.Matches(row, line, scope, ref unparsed)) return;
             if (matches++ >= skip && rows.Count < take) rows.Add(row);
-        });
+        }, keepFullLine: filter.Argument is not null || filter.Address is not null || filter.Path is not null);
         var journal = ProxyCaptureReader.Read(path, decoder.Accept, cancellation);
-        var report = decoder.Finish(journal);
-        return new(report, rows, matches, skip);
+        if (original is not null && original != journal)
+            throw new InvalidDataException("Recording metadata changed; reopen it.");
+        return new(decoder.Finish(journal), rows, matches, skip) { Scope = scope, UnparsedRequests = unparsed };
     }
 
     internal static ProxyDiscoveryReport ObserveTransactions(string path, Action<ProxyTransactionRow> observe,
@@ -143,7 +156,7 @@ public static class ProxyDiscovery
         return (match, report);
     }
 
-    private sealed record Request(string Verb, Counts Counts, string Preview, string Marker,
+    private sealed record Request(string Verb, Counts Counts, string Line, string Marker,
         long? MarkerSequence, long Sequence, long EndSequence, long Offset, int Bytes, TimeSpan Elapsed,
         string? UploadPath, uint? UploadLength);
 
@@ -157,14 +170,17 @@ public static class ProxyDiscovery
     private enum Phase { Greeting, Status, Multiline, MemoryHeader, MemoryData, FileHeader,
         FileData, ScreenshotMetadata, ScreenshotData, UploadData, UploadFinal, Notifications, Unknown }
 
-    private sealed class Decoder(Action<ProxyTransactionRow>? observe = null)
+    private sealed class Decoder(Action<ProxyTransactionRow, string>? observe = null, bool keepFullLine = false)
     {
+        public Decoder(Action<ProxyTransactionRow> observe) : this((row, _) => observe(row)) { }
+
         private ActionMarkerId? _markerId;
         private long? _markerSequence;
         private string _marker = "(unmarked)";
 
         public bool Inspecting => observe is not null;
-        public void Emit(ProxyTransactionRow row) => observe?.Invoke(row);
+        public string RequestText(string line) => !Inspecting ? "" : keepFullLine ? line : Preview(line, 1024);
+        public void Emit(ProxyTransactionRow row, string line) => observe?.Invoke(row, line);
         public (long? Sequence, string Label) Marker(CaptureEntry entry) =>
             entry.Action is null ? (null, "(unmarked)") :
             entry.Action == _markerId ? (_markerSequence, _marker) : (null, "(unknown marker)");
@@ -280,17 +296,26 @@ public static class ProxyDiscovery
             _responseBytes += length;
         }
 
+        private bool _responsePreviewTruncated;
+
         private void TextPreview(string line)
         {
-            if (!owner.Inspecting || _responseText.Length >= 1024) return;
+            if (!owner.Inspecting) return;
+            if (_responseText.Length >= 1024)
+            {
+                _responsePreviewTruncated = true;
+                return;
+            }
             if (_responseText.Length > 0) _responseText.Append('\n');
-            _responseText.Append(line.AsSpan(0, Math.Min(line.Length, Math.Max(0, 1024 - _responseText.Length))));
+            int count = Math.Min(line.Length, 1024 - _responseText.Length);
+            if (count < line.Length) _responsePreviewTruncated = true;
+            _responseText.Append(line.AsSpan(0, count));
         }
 
         private void Emit(Request request, string outcome, bool hasResponse)
         {
             if (!owner.Inspecting) return;
-            owner.Emit(new(request.Verb, request.Preview, request.Marker, request.MarkerSequence,
+            owner.Emit(new(request.Verb, Preview(request.Line, 1024), request.Marker, request.MarkerSequence,
                 connection, request.Sequence, request.EndSequence, request.Offset, request.Bytes,
                 request.Elapsed, hasResponse ? _responseSequence : null,
                 hasResponse ? _responseEndSequence : null, hasResponse ? _responseOffset : null,
@@ -298,7 +323,10 @@ public static class ProxyDiscovery
                 hasResponse ? _status : null, outcome, hasResponse ? _payload : 0,
                 hasResponse ? _responseText.ToString() : "",
                 hasResponse ? Convert.ToHexString(_binaryPreview.ToArray()) : "")
-                { Upload = hasResponse ? _upload : null });
+                {
+                    Upload = hasResponse ? _upload : null,
+                    ResponsePreviewTruncated = hasResponse && _responsePreviewTruncated
+                }, request.Line);
         }
 
         private void ResetResponse()
@@ -309,6 +337,7 @@ public static class ProxyDiscovery
             _status = null;
             _upload = null;
             _responseText.Clear();
+            _responsePreviewTruncated = false;
             _binaryPreview.Clear();
             _payload = 0;
         }
@@ -387,7 +416,7 @@ public static class ProxyDiscovery
                     uploadPath = name;
                     uploadLength = length;
                 }
-                var request = new Request(verb, counts, owner.Inspecting ? Preview(line, 1024) : "",
+                var request = new Request(verb, counts, owner.RequestText(line),
                     _requestMarker, _requestMarkerSequence, _requestSequence, entry.Sequence,
                     _requestOffset, line.Length + 2, _requestElapsed, uploadPath, uploadLength);
                 if (_pending.Count == MaxPending)

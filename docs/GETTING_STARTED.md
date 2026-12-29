@@ -73,6 +73,34 @@ In a published folder the CLI uses the same storage as the desktop app, the **Ac
 
 To practice without a console, run `practice`: it saves the same made-up recording as **Help → Open practice recording** and prints its path. Then try `activity <path> --investigation 1`.
 
+### Search proxy transactions
+
+Use `transactions` on a stopped proxy journal or a portable proxy archive. The practice recording uses the older simulator format, so use `timeline --transactions` for that sample. The following PowerShell examples use a synthetic proxy recording.
+
+```powershell
+$recording = 'demo.jsonl'
+.\XbdmBridge.Cli.exe activity $recording
+.\XbdmBridge.Cli.exe transactions $recording --investigation 1 --address 0x1003 --json
+.\XbdmBridge.Cli.exe transactions $recording --command setmem --argument data=ABCD --status 200
+.\XbdmBridge.Cli.exe transactions $recording --path 'Hdd:\Demo Files' --json
+```
+
+All filters must match before paging. Each call scans the recording and returns up to 100 matches by default, or 1–200 with `--take`. Rows follow decoder emission order. To follow request order within a page, sort by request sequence and then stream offset.
+
+- `--investigation N` uses the number from `activity`. Zero selects the whole recording. The first byte of the request determines membership, even if the reply arrives later. `--marker TEXT` matches the request's marker label or `#N` for its event sequence.
+- `--command TEXT` matches part of the command name. `--connection GUID` selects one full connection ID. `--status N` matches the recorded reply code, including the terminal code when an upload reaches it. Check the outcome for partial replies.
+- `--argument NAME` matches a flag or named argument. `--argument NAME=VALUE` matches the exact, case-sensitive value after removing XBDM quoting. Names are case-insensitive. Argument filters inspect the full decoded request, including text beyond the preview.
+- `--address ADDRESS` matches a byte inside the requested range of `getmem`, `getmemex` or `setmem`. Use decimal or `0x` hexadecimal. The range starts at `addr` and spans `length` bytes for reads or the number of hex byte pairs in `data` for writes. A match describes a request, even when the reply reports an error.
+- `--path TEXT` searches console paths in file and directory requests, including either side of a rename. Command, marker and path text searches ignore case. Paths are compared as recorded.
+
+**Keep JSON private.** `--json` prints one `xbdmbridge.transactions.v1` object with private request, reply and binary previews. Errors return exit code 1 with a diagnostic on standard error. A successful query can have zero matches or incomplete evidence.
+
+- `page.matchingCount` counts decoded matches across the recording. Pass `page.nextSkip` to `--skip` with the same filters until it is null.
+- `coverage.complete` is true when `warnings` is empty. Coverage includes recording-wide gaps, missing footers, storage faults, decoder stops, unresolved requests and unconfirmed forwarding. `coverage.unparsedRequests` counts candidates skipped because the arguments or requested memory range could not be parsed. Portable archives lack a journal footer. An unfinished selected investigation also produces a warning.
+- Each row identifies its connection and the request and response start and end event sequences. Offsets count bytes from the start of the corresponding direction on that connection. Use `events RECORDING --from N --to N --detail` to inspect an original event. A missing response is null. Text previews hold up to 1,024 characters and `binaryPreviewHex` holds up to 64 payload bytes. Check the truncation flags and the outcome before interpreting them.
+
+For a changing game value, compare the requests covering its address across a baseline and an action. A write request and a later read can show what the tool asked for and what the console returned. Game code can also change memory without generating any XBDM traffic.
+
 Run `retain-all <recording file>` for the same bounded scan as **Stop & review**. It returns exit code 1 if the scan fails, stops early, or reaches a limit. Check the summary for copies already saved and connections the decoder couldn't read. Use `save-file <recording file> <request sequence>` for one transfer, adding its request offset when several transfers start in the same event.
 
 Commands that copy private data out of storage ask you to confirm: `export-retained` always needs `--confirm-private`, and `export-archive` needs it for archives from a real console. Neither overwrites an existing file. `commands getmem` searches the command reference, and `explain "getmem addr=0x82000000 length=4"` explains one request line.

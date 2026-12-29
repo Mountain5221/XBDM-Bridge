@@ -34,6 +34,7 @@ All analysis reads stopped recordings and never touches the network.
 - **Readers.** `ProxyJournalReader` streams and validates JSONL journals with bounded buffers. `ProxyCaptureReader` dispatches between journals and portable archives.
 - **Discovery.** `ProxyDiscovery` rebuilds request/response transactions per connection for the framing families that recorded evidence supports. When the next boundary cannot be established it stops interpreting that stream and reports where, leaving the raw events available.
 - **Views over the evidence.** Paged transactions, raw events with filters, capture search, activity summaries, overview counts, recorded command comparison and an allowlisted coverage export are separate bounded projections over the same readers.
+- **Transaction queries.** The CLI shares the transaction decoder with the desktop. Filters inspect the bounded request line before the decoder emits a preview. An investigation query first resolves the same event interval as Activity, then checks the journal summary again after decoding. The CLI projects the selected page into versioned JSON on request.
 - **Reference.** `CommandReference` is an offline catalog of command explanations used by the Reference workspace and the recording inspector. It never affects the relay.
 
 ## Retained files

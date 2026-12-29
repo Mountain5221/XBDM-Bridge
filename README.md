@@ -54,7 +54,7 @@ pwsh -NoProfile -File ./scripts/validate.ps1
 dotnet run --project src/XbdmBridge.App -c Release --no-build
 ```
 
-For offline CLI help, run `dotnet run --project src/XbdmBridge.Cli -c Release --no-build -- --help`. See [Development](docs/DEVELOPMENT.md) for testing and self-contained packaging.
+For offline CLI help, run `dotnet run --project src/XbdmBridge.Cli -c Release --no-build -- --help`. See [transaction queries](docs/GETTING_STARTED.md#search-proxy-transactions) for filtering recorded requests and reading JSON output, and [Development](docs/DEVELOPMENT.md) for testing and self-contained packaging.
 
 ## Project status
 

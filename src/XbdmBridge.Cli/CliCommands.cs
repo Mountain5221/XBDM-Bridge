@@ -59,8 +59,9 @@ internal static class CliCommands
             "Summarize activity for the whole recording or one named investigation.", "Cannot summarize recording", Activity),
         new("analyze", "analyze RECORDING [--coverage FILE.json]",
             "Analyze proxy commands offline; optionally export aggregate command coverage.", "Command analysis failed", Analyze),
-        new("transactions", "transactions RECORDING [--command TEXT] [--marker TEXT] [--skip N] [--take N]",
-            "Browse decoded proxy request and response pairs.", "Cannot browse transactions", Transactions),
+        new("transactions", "transactions RECORDING [--command TEXT] [--marker TEXT] [--connection GUID] [--investigation N]\n" +
+            "    [--status N] [--argument NAME[=VALUE]] [--address ADDRESS] [--path TEXT] [--skip N] [--take N] [--json]",
+            "Search decoded proxy requests and replies. Filters combine before paging. JSON includes private previews.", "Cannot browse transactions", Transactions),
         new("events", "events RECORDING [--kind KIND] [--connection GUID] [--marker TEXT] [--from N] [--to N] [--skip N] [--take N] [--detail]",
             "Browse original proxy events; --detail adds each event's hex dump.", "Cannot browse events", Events),
         new("timeline", "timeline ARCHIVE [--transactions] [--search TEXT] [--connection PREFIX] [--skip N] [--take N]",
@@ -179,12 +180,33 @@ internal static class CliCommands
 
     private static int Transactions(CliContext c, IReadOnlyList<string> args)
     {
-        var a = CliArguments.Parse(args, 1, 1, ["command", "marker", "skip", "take"]);
+        var a = CliArguments.Parse(args, 1, 1,
+            ["command", "marker", "connection", "investigation", "status", "argument", "address", "path", "skip", "take"],
+            ["json"]);
         long skip = a.Number("skip", 0, 0, long.MaxValue);
         int take = (int)a.Number("take", 100, 1, 200);
-        var page = ProxyDiscovery.Inspect(c.FullPath(a.Positional[0]), a.Text("command"), a.Text("marker"),
-            skip, take, c.Cancellation);
+        Guid? connection = null;
+        if (a.Optional("connection") is { } id)
+        {
+            if (!Guid.TryParse(id, out var parsed)) throw new CliUsageException("Enter a full connection GUID.");
+            connection = parsed;
+        }
+        var filter = new ProxyTransactionFilter(a.Text("command"), a.Text("marker"), connection,
+            (int?)a.OptionalNumber("status", 0, 999),
+            (int)a.Number("investigation", 0, 0, GuidedActivity.MaxInvestigations),
+            a.Optional("argument"), ParseAddress(a.Optional("address")), a.Optional("path"));
+        var page = ProxyDiscovery.Query(c.FullPath(a.Positional[0]), filter, skip, take, c.Cancellation);
+        if (a.Flag("json"))
+        {
+            TransactionJson.Write(c, page, filter.Investigation, take);
+            return 0;
+        }
         WriteJournal(c, page.Report.Journal);
+        if (page.Scope is { } scope) c.Line(scope.Label);
+        if (page.Report.UnsupportedStreams > 0)
+            c.Line($"Decoding stopped on {page.Report.UnsupportedStreams} streams. Check raw events for missing requests.");
+        if (page.UnparsedRequests > 0)
+            c.Line($"Skipped {page.UnparsedRequests} requests with unreadable arguments or invalid memory ranges.");
         c.Line(page.Rows.Count == 0
             ? $"No transactions on this page; {page.MatchingCount:N0} match."
             : $"Transactions {skip + 1:N0}–{skip + page.Rows.Count:N0} of {page.MatchingCount:N0}");
@@ -202,6 +224,19 @@ internal static class CliCommands
                 c.Line($"    Upload {upload.RemotePath}: {upload.RetainedBytes:N0} of {upload.DeclaredLength:N0} bytes retained; payload {(upload.PayloadComplete ? "complete" : "partial")}");
         }
         return 0;
+    }
+
+    private static uint? ParseAddress(string? text)
+    {
+        if (text is null) return null;
+        if (text.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+        {
+            if (uint.TryParse(text.AsSpan(2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint hex))
+                return hex;
+        }
+        else if (uint.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out uint number))
+            return number;
+        throw new CliUsageException("Enter a 32-bit address in decimal or 0x-prefixed hexadecimal.");
     }
 
     private static int Events(CliContext c, IReadOnlyList<string> args)

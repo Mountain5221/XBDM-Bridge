@@ -75,6 +75,19 @@ public static class GuidedActivity
 
     public static string EndMarker(Guid id) => EndPrefix + id.ToString("N");
 
+    // Scope selection needs the same numbering as activity, without decoding its command summaries.
+    internal static (ActivityInterval Scope, ProxyJournalSummary Journal) SelectProxyScope(
+        string path, int number, CancellationToken cancellation)
+    {
+        var collector = new Collector();
+        var journal = ProxyCaptureReader.Read(path, collector.Observe, cancellation);
+        var report = collector.Finish(true, journal.LostEvents, journal.Finalized,
+            journal.StorageError is not null, journal.TrailingPartialRecord);
+        if (number < 1 || number > report.Investigations.Count)
+            throw new ArgumentException("Unknown investigation number. Use activity to list investigations.");
+        return (report.Investigations[number - 1], journal);
+    }
+
     public static GuidedActivityReport Read(string path, CancellationToken cancellation = default)
     {
         var collector = new Collector();
