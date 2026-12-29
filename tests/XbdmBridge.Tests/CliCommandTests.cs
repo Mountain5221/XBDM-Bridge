@@ -146,6 +146,67 @@ public sealed class CliCommandTests : IDisposable
     }
 
     [Fact]
+    public void JsonDiscoveryAndEventPagesPreserveScopeNumbersAndKeepRawBytesOptIn()
+    {
+        string journal = DownloadJournal();
+        using var catalog = JsonDocument.Parse(Run("recordings", "--search", "proxy", "--json").Out);
+        var recording = Assert.Single(catalog.RootElement.GetProperty("rows").EnumerateArray());
+        Assert.Equal(journal, recording.GetProperty("path").GetString());
+        using var activity = JsonDocument.Parse(Run("activity", journal, "--investigation", "1", "--json").Out);
+        var report = activity.RootElement;
+        Assert.Equal(1, report.GetProperty("selected").GetInt32());
+        Assert.Equal("Fetch demo file", report.GetProperty("investigations")[1].GetProperty("name").GetString());
+        Assert.Equal(1, report.GetProperty("summary").GetProperty("decoded").GetProperty("requests").GetInt32());
+        Assert.True(report.GetProperty("coverage").GetProperty("complete").GetBoolean());
+        using var events = JsonDocument.Parse(Run("events", journal, "--kind", "raw", "--take", "1", "--json").Out);
+        var root = events.RootElement;
+        Assert.Equal(report.GetProperty("session").GetString(), root.GetProperty("session").GetString());
+        Assert.Equal(1, root.GetProperty("page").GetProperty("nextSkip").GetInt32());
+        var first = root.GetProperty("rows")[0];
+        Assert.Equal("console-to-client", first.GetProperty("direction").GetString());
+        Assert.Equal(JsonValueKind.Null, first.GetProperty("hex").ValueKind);
+        using var detailed = JsonDocument.Parse(Run("events", journal, "--kind", "raw", "--take", "1", "--json", "--detail").Out);
+        Assert.Equal(Convert.ToHexString("201- connected\r\n"u8),
+            detailed.RootElement.GetProperty("rows")[0].GetProperty("hex").GetString());
+    }
+
+    [Fact]
+    public void EventRangeUsesTransactionCoordinatesAcrossChunksWithoutIncludingAdjacentCommands()
+    {
+        using var journal = new ProxyTestJournal();
+        journal.Send(false, "201- connected\r\n"u8);
+        journal.Send(true, "dbgname\r\ndmver"u8);
+        journal.Send(true, "sion\r\nbye\r\n"u8);
+        journal.Send(false, "200- demo\r\n200- build\r\n200- OK\r\n"u8);
+        journal.Close();
+        using var transactions = JsonDocument.Parse(Run("transactions", journal.Path, "--command", "dmversion", "--json").Out);
+        var row = transactions.RootElement.GetProperty("rows")[0];
+        var request = row.GetProperty("request");
+        string id = row.GetProperty("connection").GetString()!;
+        var result = Run("events", journal.Path, "--json", "--connection", id, "--direction", "client-to-console",
+            "--offset", request.GetProperty("offset").GetRawText(), "--length", request.GetProperty("bytes").GetRawText());
+        Assert.Equal(0, result.Code);
+        using var document = JsonDocument.Parse(result.Out);
+        var range = document.RootElement;
+        Assert.Equal(Convert.ToHexString("dmversion\r\n"u8), range.GetProperty("hex").GetString());
+        var sources = range.GetProperty("sources");
+        Assert.Equal(2, sources.GetArrayLength());
+        Assert.Equal(request.GetProperty("sequence").GetInt64(), sources[0].GetProperty("sequence").GetInt64());
+        Assert.Equal(request.GetProperty("endSequence").GetInt64(), sources[1].GetProperty("sequence").GetInt64());
+        var response = row.GetProperty("response");
+        using var reply = JsonDocument.Parse(Run("events", journal.Path, "--json", "--connection", id, "--direction", "console-to-client",
+            "--offset", response.GetProperty("offset").GetRawText(), "--length", response.GetProperty("bytes").GetRawText()).Out);
+        Assert.Equal(Convert.ToHexString("200- build\r\n"u8), reply.RootElement.GetProperty("hex").GetString());
+        foreach (var (offset, length) in new[] { ("0", "65537"), ("9223372036854775807", "1"), ("0", "100") })
+        {
+            var failed = Run("events", journal.Path, "--json", "--connection", id, "--direction", "client-to-console",
+                "--offset", offset, "--length", length);
+            Assert.Equal(1, failed.Code);
+            Assert.Empty(failed.Out);
+        }
+    }
+
+    [Fact]
     public void TransactionQueryFiltersBeforePagingAndPreservesSharedEventOffsets()
     {
         using var journal = new ProxyTestJournal();

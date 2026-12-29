@@ -27,10 +27,47 @@ public sealed record ProxyEventRow(CaptureEntry Entry, long? MarkerSequence, str
 public sealed record ProxyEventPage(ProxyJournalSummary Journal,
     IReadOnlyList<ProxyEventRow> Rows, long MatchingCount, long Skip);
 
+public sealed record ProxyByteSlice(long Sequence, long Offset, int Length);
+public sealed record ProxyByteRange(ProxyJournalSummary Journal, string Hex, IReadOnlyList<ProxyByteSlice> Sources);
+
 /// <summary>Local, read-only access to original records, independent of protocol framing.</summary>
 public static class ProxyRawEvents
 {
     public const int MaxPageSize = 100;
+    public const int MaxRangeBytes = 65536;
+
+    /// <summary>Read an exact stream interval independent of framing. Never return a partial or ambiguous range.</summary>
+    public static ProxyByteRange ReadRange(string path, Guid connection, TrafficDirection direction,
+        long offset, int length, CancellationToken cancellation = default)
+    {
+        if (connection == Guid.Empty || !Enum.IsDefined(direction) || offset < 0 ||
+            length is < 1 or > MaxRangeBytes || offset > long.MaxValue - length)
+            throw new ArgumentException("Invalid connection, direction or byte range.");
+        var sources = new List<ProxyByteSlice>();
+        var bytes = new StringBuilder(length * 2);
+        bool seenConnection = false;
+        var journal = ProxyCaptureReader.Read(path, entry =>
+        {
+            if (entry.Connection.Value != connection) return;
+            if (entry.Kind == "connected")
+            {
+                if (seenConnection) throw new InvalidDataException("Connection ID was reused. Inspect individual events.");
+                seenConnection = true;
+            }
+            if (entry.Traffic is not { } traffic || traffic.Direction != direction) return;
+            long start = Math.Max(offset, traffic.Offset);
+            long end = Math.Min(offset + length, traffic.Offset + traffic.Length);
+            if (start >= end) return;
+            if (start != offset + bytes.Length / 2 || entry.Hex is not { } hex || hex.Length != traffic.Length * 2)
+                throw new InvalidDataException("Inconsistent raw byte range.");
+            int count = (int)(end - start);
+            bytes.Append(hex, (int)(start - traffic.Offset) * 2, count * 2);
+            sources.Add(new(entry.Sequence, start, count));
+        }, cancellation, allowSimulatorJournal: true);
+        if (bytes.Length != length * 2)
+            throw new InvalidDataException("The requested byte range is not fully retained. Inspect individual events.");
+        return new(journal, bytes.ToString(), sources.AsReadOnly());
+    }
 
     public static ProxyEventPage Browse(string path, ProxyEventFilter filter,
         long skip = 0, int take = MaxPageSize, CancellationToken cancellation = default)

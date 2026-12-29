@@ -51,6 +51,9 @@ public sealed record GuidedActivityReport(bool IsProxy, ActivityInterval Whole,
     IReadOnlyList<ActivityInterval> Investigations, bool Truncated, long? RecordedGaps, bool Finalized,
     bool StorageFault, bool TrailingPartial)
 {
+    public SessionId Session { get; init; }
+    public int? UnsupportedStreams { get; init; }
+    public long? UnconfirmedForwardBytes { get; init; }
     public string? ProxyAnalysisNotice { get; init; }
     public string? SimulatorAnalysisNotice { get; init; }
     public bool IsPractice { get; init; }
@@ -98,7 +101,7 @@ public static class GuidedActivity
                 ? ProxyJournalReader.ReadSimulator(path, collector.Observe, cancellation)
                 : ProxyJournalReader.Read(path, collector.Observe, cancellation);
             var report = collector.Finish(!simulator, journal.LostEvents, journal.Finalized,
-                journal.StorageError is not null, journal.TrailingPartialRecord);
+                journal.StorageError is not null, journal.TrailingPartialRecord) with { Session = journal.Session };
             return simulator ? CorrelateSimulator(report, observe =>
             {
                 if (ProxyJournalReader.ReadSimulator(path, observe, cancellation) != journal)
@@ -129,6 +132,7 @@ public static class GuidedActivity
         var report = collector.Finish(archive.Entries.Any(entry => entry.Kind == "proxy-session"),
             archive.LostEvents, false, false, false) with
         {
+            Session = archive.Id,
             IsPractice = archive.Entries.Count > 0 && archive.Entries[0].Detail == PracticeEvidence.ScriptedProvenance
         };
         return report.IsProxy ? DecodeProxy(report,
@@ -210,6 +214,8 @@ public static class GuidedActivity
             {
                 Whole = whole.Snapshot(),
                 Investigations = Array.AsReadOnly(intervals.Select(interval => interval.Snapshot()).ToArray()),
+                UnsupportedStreams = decoded.UnsupportedStreams,
+                UnconfirmedForwardBytes = decoded.UnconfirmedForwardBytes,
                 ProxyAnalysisNotice = $"{decoded.UnsupportedStreams:N0} unsupported streams; " +
                     $"{decoded.UnconfirmedForwardBytes:N0} received bytes without recorded forwarding. " +
                     "Decoded results cover retained recognizable requests only."

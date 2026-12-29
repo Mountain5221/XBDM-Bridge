@@ -23,7 +23,7 @@ try {
     Invoke-Checked dotnet @('test', 'XbdmBridge.slnx', '-c', $Configuration, '--no-build', '--no-restore')
     $cli = Join-Path $PWD "src/XbdmBridge.Cli/bin/$Configuration/net10.0/XbdmBridge.Cli.dll"
     $help = & dotnet $cli --help
-    if ($LASTEXITCODE -ne 0 -or ($help -join "`n") -notmatch 'Offline capture analysis') {
+    if ($LASTEXITCODE -ne 0 -or ($help -join "`n") -notmatch 'capture --target IPV4') {
         throw 'CLI help smoke test failed.'
     }
     $expectedVersion = ([xml](Get-Content -Raw 'Directory.Build.props')).Project.PropertyGroup.Version

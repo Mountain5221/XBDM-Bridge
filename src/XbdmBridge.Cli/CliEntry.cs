@@ -14,7 +14,7 @@ public static class CliEntry
     /// <summary>Run with an explicit current directory, program folder and per-user data folder, so tests never
     /// touch the owner's data. The program folder supplies the desktop storage choice used when --root is absent.</summary>
     internal static int Run(string[] args, TextWriter output, TextWriter error, string currentDirectory,
-        string appDirectory, string localApplicationData, CancellationToken cancellation = default)
+        string appDirectory, string localApplicationData, CancellationToken cancellation = default, TextReader? input = null)
     {
         if (args.Length == 0 || args is ["--help"] or ["-h"] or ["help"])
         {
@@ -121,9 +121,10 @@ public static class CliEntry
             { error.WriteLine("Retention canceled."); return 1; }
         }
         if (CliCommands.All.FirstOrDefault(command => command.Name == args[0]) is { } selected)
-            return RunCommand(selected, args, output, error, paths, currentDirectory, localApplicationData, storageNotice, cancellation);
+            return RunCommand(selected, args, output, error, paths, currentDirectory, localApplicationData, storageNotice,
+                cancellation, input ?? Console.In);
         if (args[0] == "serve")
-            error.WriteLine("The simulator serve command is retired. Use the desktop app for live proxy capture.");
+            error.WriteLine("The simulator serve command is retired. Use capture for live proxy capture.");
         else
             error.WriteLine("Unsupported arguments. Use --help.");
         return 1;
@@ -131,9 +132,9 @@ public static class CliEntry
 
     private static int RunCommand(CliCommand command, string[] args, TextWriter output, TextWriter error,
         ResearchPaths paths, string currentDirectory, string localApplicationData, Func<string?> storageNotice,
-        CancellationToken cancellation)
+        CancellationToken cancellation, TextReader input)
     {
-        var context = new CliContext(output, error, paths, currentDirectory, localApplicationData, cancellation, storageNotice);
+        var context = new CliContext(output, error, paths, currentDirectory, localApplicationData, cancellation, storageNotice, input);
         try
         {
             return command.Run(context, args[1..]);
@@ -172,7 +173,7 @@ public static class CliEntry
     private static void WriteHelp(TextWriter output)
     {
         output.WriteLine("XBDM Bridge - Xbox 360 protocol research");
-        output.WriteLine("Offline capture analysis. Use the desktop app for live proxy capture.");
+        output.WriteLine("Live proxy capture and offline recording analysis.");
         output.WriteLine("Options: --root FOLDER selects the research root. Without it, commands use the desktop app's");
         output.WriteLine("    storage folder (Settings > Active storage) for a copy of the app in this program's folder.");
         output.WriteLine("    Use --root . for the current folder.");

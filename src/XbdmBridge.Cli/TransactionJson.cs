@@ -11,19 +11,13 @@ internal static class TransactionJson
         var report = page.Report;
         var journal = report.Journal;
         long unresolved = report.Commands.Sum(command => command.Unresolved);
-        var warnings = new List<string>();
-        if (!journal.Finalized) warnings.Add("no_final_footer");
-        if (journal.LostEvents is null) warnings.Add("unknown_gap_count");
-        if (journal.LostEvents > 0) warnings.Add("recording_gaps");
-        if (journal.StorageError is not null) warnings.Add("storage_error");
-        if (journal.TrailingPartialRecord) warnings.Add("partial_last_record");
+        var warnings = RecordingJson.JournalWarnings(journal);
         if (report.UnsupportedStreams > 0) warnings.Add("decoder_stopped");
         if (unresolved > 0) warnings.Add("unresolved_requests");
         if (page.UnparsedRequests > 0) warnings.Add("unparsed_requests");
         if (page.Scope is { Finished: false }) warnings.Add("unfinished_investigation");
         if (report.UnconfirmedForwardBytes > 0) warnings.Add("unconfirmed_forwarding");
 
-        long next = page.Skip + page.Rows.Count;
         var result = new
         {
             schema = "xbdmbridge.transactions.v1",
@@ -33,11 +27,7 @@ internal static class TransactionJson
                 number = investigation, name = scope.Name, firstSequence = scope.FirstSequence,
                 lastSequence = scope.LastSequence, finished = scope.Finished
             } : null,
-            page = new
-            {
-                skip = page.Skip, take, returned = page.Rows.Count, matchingCount = page.MatchingCount,
-                nextSkip = next < page.MatchingCount ? next : (long?)null
-            },
+            page = RecordingJson.Pagination(page.Skip, take, page.Rows.Count, page.MatchingCount),
             coverage = new
             {
                 complete = warnings.Count == 0,

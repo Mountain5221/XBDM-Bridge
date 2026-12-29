@@ -6,12 +6,13 @@ namespace XbdmBridge.Tests;
 public sealed class CliTests
 {
     [Fact]
-    public void HelpDescribesOfflineAnalysis()
+    public void HelpDescribesCaptureAndOfflineAnalysis()
     {
         using var output = new StringWriter();
         using var error = new StringWriter();
         Assert.Equal(0, CliEntry.Run(["--help"], output, error));
-        Assert.Contains("Offline capture analysis", output.ToString());
+        Assert.Contains("capture --target IPV4", output.ToString());
+        Assert.Contains("offline recording analysis", output.ToString());
         Assert.Empty(error.ToString());
     }
 
