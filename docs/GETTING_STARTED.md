@@ -75,7 +75,7 @@ To practice without a console, run `practice`: it saves the same made-up recordi
 
 ### Capture from the command line
 
-Start a foreground capture with the target you authorize for this session. The example uses a loopback mock listening on port 7310. For a console, supply its private IPv4 address with `--target`. Both `--target-port` and the local `--port` default to 730. Set the local port to 0 to let Windows choose an available port. Use `--connections` to set the limit from 1 to 64 (default 16).
+Specify the target each time you start a foreground capture. The example uses a loopback mock listening on port 7310. For a console, supply its private IPv4 address with `--target`. Both `--target-port` and the local `--port` default to 730. Set the local port to 0 to let Windows choose an available port. Use `--connections` to set the limit from 1 to 64 (default 16).
 
 ```powershell
 .\XbdmBridge.Cli.exe capture --target 127.0.0.1 --target-port 7310 --port 0 --json

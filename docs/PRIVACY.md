@@ -2,7 +2,7 @@
 
 ## Before capture
 
-Use only a console you are authorized to access or an isolated loopback mock. Starting capture opens a loopback listener. Each accepted client can send commands to the selected target, including commands that change it. Stop capture when you finish. Use the offline practice recording to explore the interface without contacting a console.
+Starting capture opens a loopback listener. Each accepted client can send commands to the selected target, including commands that change it. Stop capture when you finish. Use the offline practice recording to explore the interface without contacting a console.
 
 The journal stores both directions of traffic, including opaque bytes. It may contain console identifiers, keys, memory contents, filenames and entire files. A failed or partial capture can still contain sensitive data. Treat everything in the recording folder as private. Choose a local folder with limited access and check whether backup or sync software copies it.
 

@@ -52,7 +52,7 @@ internal static class CliCommands
     public static IReadOnlyList<CliCommand> All { get; } =
     [
         new("capture", "capture --target IPV4 [--target-port N] [--port N] [--connections N] [--json]",
-            "Start an authorized loopback relay. Send begin NAME, finish or stop on stdin. EOF or Ctrl+C stops capture.",
+            "Start a loopback relay. Send begin NAME, finish or stop on stdin. EOF or Ctrl+C stops capture.",
             "Cannot capture", CaptureCommand.Run),
         new("recordings", "recordings [--search TEXT] [--json]",
             "List recordings in the research root's captures-local and sessions-local folders.", "Cannot list recordings", Recordings),
