@@ -363,7 +363,10 @@ internal static class CliCommands
         var a = CliArguments.Parse(args, 0, 1);
         var matches = CommandReference.Search(a.Positional.Count == 1 ? a.Positional[0] : null);
         foreach (var command in matches)
-            c.Line(command.ExactRequest is null ? $"{command.Key}: {command.Meaning}" : $"{command.Key} · {command.MatchLabel}");
+        {
+            var label = command.RequestPattern is null ? $"{command.Family} · {command.Verb}" : command.Key;
+            c.Line($"{label} · {command.Meaning}");
+        }
         c.Line($"{matches.Count:N0} matching {(matches.Count == 1 ? "entry" : "entries")}. Use explain REQUEST_LINE for details.");
         return 0;
     }

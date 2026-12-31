@@ -32,7 +32,7 @@ internal sealed class ProxyActivityAccumulator
         if (row.RequestEndSequence > Scope.LastSequence ||
             row.ResponseEndSequence is long end && end > Scope.LastSequence)
             _crossBoundary++;
-        var info = CommandReference.Find(row.RequestPreview) ?? CommandReference.Find(row.Command);
+        var info = CommandReference.FindForProxyRequest(row.Command, row.RequestPreview, row.RequestBytes);
         var key = info?.Key ?? "(unknown)";
         if (_commands.TryGetValue(key, out var prior))
             _commands[key] = prior with { Requests = prior.Requests + 1,

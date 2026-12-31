@@ -103,7 +103,7 @@ try {
     Copy-Item -LiteralPath (Join-Path $repository 'LICENSE') -Destination (Join-Path $Output 'LICENSE.txt')
     # Release documentation: a README for downloaded copies plus the user guides, flat beside the programs.
     Copy-Item -LiteralPath (Join-Path $repository 'docs/RELEASE_README.md') -Destination (Join-Path $Output 'README.md')
-    foreach ($guide in 'GETTING_STARTED.md', 'TRANSPORT.md', 'PRIVACY.md') {
+    foreach ($guide in 'GETTING_STARTED.md', 'TRANSPORT.md', 'PRIVACY.md', 'PROTOCOL_EVIDENCE.md') {
         Copy-Item -LiteralPath (Join-Path $repository "docs/$guide") -Destination (Join-Path $Output $guide)
     }
     if (Get-ChildItem -LiteralPath $Output -Recurse -File -Filter '*.pdb') {

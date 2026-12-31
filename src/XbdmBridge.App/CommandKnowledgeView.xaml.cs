@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using XbdmBridge.Server;
 
 namespace XbdmBridge.App;
@@ -69,6 +70,8 @@ public partial class CommandKnowledgeView : UserControl
 
     internal void FocusSearch() => KnowledgeSearch.Focus();
 
+    private void OpenGuide(object sender, RoutedEventArgs e) => ReferenceGuideDialog.Open(this);
+
     private void ClearQuery()
     {
         _settingQuery = true;
@@ -109,12 +112,14 @@ public partial class CommandKnowledgeView : UserControl
     private void RefreshSearch()
     {
         var matches = CommandReference.Search(KnowledgeSearch.Text);
-        KnowledgeResults.ItemsSource = matches;
+        var view = new ListCollectionView(matches.ToArray());
+        view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(CommandExplanation.Family)));
+        KnowledgeResults.ItemsSource = view;
         SetListVisible(matches.Count != 0);
         ReturnButton.Visibility = _requestSequence is null ? Visibility.Collapsed : Visibility.Visible;
-        KnowledgeStatus.Text = matches.Count == 1 ? "1 reviewed entry" : $"{matches.Count:N0} reviewed entries";
+        KnowledgeStatus.Text = matches.Count == 1 ? "1 entry" : $"{matches.Count:N0} entries";
         KnowledgeResults.SelectedIndex = matches.Count == 0 ? -1 : 0;
-        if (matches.Count == 0) RenderDetail(null, "No reviewed match. Try the command name or an evidence ID.");
+        if (matches.Count == 0) RenderDetail(null, "No matches. Try a command, field or plugin name.");
     }
 
     private void KnowledgeSelected(object sender, SelectionChangedEventArgs e)
@@ -131,14 +136,15 @@ public partial class CommandKnowledgeView : UserControl
         else
         {
             ResearchDocument.Heading(document, explanation.Verb, 22);
-            ResearchDocument.Paragraph(document, explanation.MatchLabel);
             if (explanation.RequestPattern is { } pattern)
                 ResearchDocument.Paragraph(document, pattern);
-            ResearchDocument.Heading(document, explanation.Meaning, 17);
-            ResearchDocument.Field(document, "Arguments", explanation.Arguments);
-            ResearchDocument.Field(document, "Expected shape", explanation.Reply);
-            ResearchDocument.Field(document, "Limits", explanation.Limits);
-            ResearchDocument.Field(document, "Evidence", explanation.Evidence + " (repository docs/PROTOCOL_EVIDENCE.md).");
+            ResearchDocument.Field(document, "Purpose", explanation.Meaning);
+            ResearchDocument.Field(document, "Request", explanation.Arguments);
+            if (explanation.Selector is { } selector)
+                ResearchDocument.Field(document, "Sensor selector", selector);
+            ResearchDocument.Field(document, "Reply", explanation.Reply);
+            ResearchDocument.Field(document, "What to check", explanation.Limits);
+            ResearchDocument.Field(document, "Sources", explanation.Source);
             if (explanation.ExactRequest is { } exact)
                 ResearchDocument.Field(document, "Reviewed exact request", exact, technical: true);
         }

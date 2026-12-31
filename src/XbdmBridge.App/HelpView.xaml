@@ -5,6 +5,8 @@
         <DockPanel DockPanel.Dock="Top">
             <TextBlock x:Name="VersionText" DockPanel.Dock="Right" Style="{StaticResource StatusText}" VerticalAlignment="Center"
                        AutomationProperties.Name="App version" />
+            <Button DockPanel.Dock="Right" Content="Reply codes" Click="OpenGuide"
+                    Style="{StaticResource CompactButton}" Margin="8,0,12,0" VerticalAlignment="Center" />
             <TextBlock Text="Help &amp; practice" Style="{StaticResource PageHeading}" />
         </DockPanel>
         <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Margin="0,0,0,10">

@@ -25,6 +25,9 @@ public sealed class CommandKnowledgeTests
             Assert.Equal(verb, CommandReference.Find(verb.ToUpperInvariant())?.Verb);
         Assert.Equal(64, CommandReference.All.Count(entry => entry.MatchLabel == "Verb reference"));
         Assert.Contains("XDRPC", CommandReference.Explain("rpc"));
+        Assert.Equal("XDRPC", CommandReference.Find("rpc")!.Source);
+        Assert.All(CommandReference.All.Where(entry => entry.Family == "JRPC2"),
+            entry => Assert.Equal("JRPC2", entry.Source));
         Assert.Contains("DEBUGGING", CommandReference.Explain("consolefeatures"));
         Assert.Contains("fatal error", CommandReference.Explain("khoungdm"));
         Assert.Null(CommandReference.Find("xrpc"));
@@ -70,7 +73,9 @@ public sealed class CommandKnowledgeTests
         var entry = CommandReference.Find(line)!;
         Assert.Contains(expected, entry.Meaning);
         Assert.Equal("Reviewed request shape", entry.MatchLabel);
-        Assert.Contains(entry, CommandReference.Search($"JRPC2 type={type}"));
+        var operation = Assert.Single(CommandReference.Search($"JRPC2 type={type}"));
+        Assert.Equal(operation, entry with { Selector = null });
+        if (type == 15) Assert.Equal("0", entry.Selector);
         Assert.Equal(CommandReference.Find("consolefeatures"),
             CommandReference.FindForProxyRequest("consolefeatures", line, line.Length + 3));
     }
@@ -105,7 +110,7 @@ public sealed class CommandKnowledgeTests
     [Fact]
     public void ProxyLookupRequiresACompletePreviewForAnExactMatch()
     {
-        var variant = CommandReference.All.Single(entry => entry.Meaning == "Request graphics temperature");
+        var variant = CommandReference.All.Single(entry => entry.Selector == "1");
         var exact = variant.ExactRequest!;
         Assert.Equal(variant, CommandReference.FindForProxyRequest(variant.Verb, exact, exact.Length + 2));
 
@@ -126,8 +131,33 @@ public sealed class CommandKnowledgeTests
             Assert.Equal(entry, CommandReference.Find(entry.ExactRequest));
             Assert.Null(CommandReference.Find(entry.ExactRequest + " extra=1")?.ExactRequest);
         }
-        Assert.Equal(4, CommandReference.Search("temperature E-021").Count);
+        var temperature = Assert.Single(CommandReference.Search("temperature E-021"));
+        Assert.Contains("same field for selectors 0 and 1", temperature.Limits);
+        Assert.Equal(new[] { "0", "1", "2", "3" }, variants.Where(entry => entry.Selector is not null)
+            .Select(entry => entry.Selector));
+        foreach (var variant in variants)
+        {
+            var operation = Assert.Single(CommandReference.Search(variant.RequestPattern));
+            Assert.Equal(operation, variant with { ExactRequest = null, Selector = null, Evidence = operation.Evidence });
+        }
         Assert.Empty(CommandReference.Search("nonexistentxyz"));
         Assert.Contains("depends on arguments", CommandReference.Meaning("consolefeatures ver=2 type=15 params=unknown"));
+    }
+
+    [Fact]
+    public void BrowseShowsOneEntryPerOperationAndKeepsHistoricalSearchAliases()
+    {
+        var catalog = CommandReference.Search("");
+        Assert.Equal(84, catalog.Count);
+        Assert.Equal(21, CommandReference.Search("consolefeatures").Count);
+        Assert.Equal("getmem", Assert.Single(CommandReference.Search("getmem E-033 ??")).Verb);
+        Assert.Equal("sendfile", Assert.Single(CommandReference.Search("sendfile E-045")).Verb);
+        Assert.All(catalog, entry =>
+        {
+            Assert.Null(entry.ExactRequest);
+            Assert.NotEmpty(entry.Source);
+            Assert.DoesNotContain("simulator", entry.Describe(), StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("E-0", entry.Describe());
+        });
     }
 }

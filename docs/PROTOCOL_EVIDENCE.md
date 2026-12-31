@@ -1,53 +1,94 @@
-# Reading the command reference
+# Reply codes and sources
 
-The desktop Reference view and CLI `explain` use the [offline catalog](../src/XbdmBridge.Server/CommandReference.cs) and [JRPC2 request shapes](../src/XbdmBridge.Server/Jrpc2Reference.cs). Its evidence IDs group related interpretations. This index describes their scope. It does not certify hardware behavior or client compatibility.
+## Reply codes
 
-## Interpreting a recording
+### 200 · Single status line
 
-Start with the direction, connection and byte range in the raw events. Compare the received bytes with recorded socket sends. A successful local send alone cannot establish peer receipt. Check for gaps and storage errors before interpreting a response. If the next boundary is unknown, keep the remaining bytes undecoded.
+Read the text after the number. A plugin can report an error in a reply such as 200- error=Version mismatch, expected 2 but got 1. Bridge can label this a Framed response because it found the end of the reply. Check the requested version and the plugin's message.
 
-The reference identifies a verb, an exact historical fixture or a reviewed request shape. Exact fixtures take priority. A shape can identify a likely operation when the version, type and argument structure agree. A truncated preview, unknown version or ambiguous argument list falls back to the verb. These matches describe the request. The decoder independently determines where each message ends.
+### 201 · Connection greeting
 
-## Plugin differences
+The monitor greets the client before the first request. Look for this line at the start of the connection.
 
-| Component | What the reviewed sources show | What Bridge can see |
-| --- | --- | --- |
-| XBDM | The reviewed monitor dispatches 63 verbs. A bare `consolefeatures` query reports debug capabilities and may include a RAM flag. | Requests on the configured TCP listener. Other builds can expose different names and handlers. |
-| JRPC2 | The version 2 handler uses `consolefeatures` for extension requests and passes the bare query to the native handler. A separate hook can restrict selected `getfile` downloads. | The same verbs can appear with or without an extension. Inspect the arguments and response. |
-| XDRPC | The published plugin includes JRPC2. Two supported XBDM layouts also install a separate `rpc` handler with version 4. The development-kit branch shows only the JRPC2 hook. | A successful `rpc` setup can lead to binary traffic. Bridge preserves the bytes and stops decoding at unsupported framing. |
-| JRPC | The older sample starts its own TCP listener on port 1409. Its greeting mentions JRPC2. | A direct connection to that port bypasses a bridge configured for XBDM on port 730. |
-| RPC and XRPC | The reviewed samples each run a worker that watches a memory buffer. The static review found no separate XBDM verb registration. | A client using XBDM for memory access can generate ordinary memory requests. Those requests alone cannot identify a plugin. |
+### 202 · Multiline text
 
-The last two rows apply to the reviewed samples. The older JRPC sample (SHA-256 prefix `f41581d9`) has listener setup at `0x91175408` and a connection handler at `0x9117A1C0`. The RPC (`84bc49f0`) and XRPC (`11fc1d49`) samples have worker loops at `0x91C06B58` and `0x91C06A48` respectively. These are static observations, with no hardware validation.
+Look for a line containing only a period. It marks the end of the reply, even when the list is empty.
 
-## JRPC2 operation types
+### 203 · Binary data
 
-The version 2 handler uses types 0 through 8 to select a result format for a general call. Types 9 through 18 select specific operations. The type is separate from the tags inside the argument list.
+Check the payload length against the command's framing. For getfile, the first four bytes give the little-endian length. For getmemex, each chunk has a two-byte header. For screenshot, the metadata line gives the framebuffer size.
 
-| Type | Meaning in the reviewed handler |
-| --- | --- |
-| 0–4 | No return value, integer, string, floating-point number and byte, in order |
-| 5–8 | Integer array, floating-point array, byte array and 64-bit integer, in order |
-| 9 | Function lookup by module and ordinal |
-| 10 | CPU-key query. Treat any reply as sensitive. |
-| 11 | Shutdown request |
-| 12 | On-screen notification |
-| 13 | Kernel build query |
-| 14 | LED settings |
-| 15 | Temperature query |
-| 16 | Current title ID |
-| 17 | Motherboard family |
-| 18 | Conditional memory update registration |
+### 204 · Ready for client data
 
-The request dispatcher handles type 9 as lookup. A return helper and some client enums also label 9 as a 64-bit array. The reference requires the lookup argument shape before assigning that meaning. A `buf_addr` follow-up checks a pending result. Its address alone cannot identify the earlier operation.
+For sendfile, compare the declared length with the uploaded bytes and look for a final status. The destination can change before the upload finishes.
 
-The two reviewed JRPC2 samples differ in six instructions in the temperature handler. The published XDRPC source reads the same field for selectors 0 and 1. The historical temperature labels describe client expectations. Physical sensor mapping remains unverified.
+### 205 · Notification channel
 
-## Source locations
+The connection switches to notifications. Look for later events on that connection. A separate channel can carry notifications outside the recording.
 
-- **XBDM-63** uses the [XBLS monitor command table and handlers](https://github.com/g91/XBLS/blob/f29d7291f2b1198193484240d5bf5b8003633210/xblh-17559/Client/XBDM/dmserv.c#L3564-L3630), revision `f29d729`. The 63 names agree with the supplied XBDM sample (SHA-256 prefix `94a9b2ac`), including its dispatcher at `0x9101ABF8` and native feature handler at `0x9100B820`. The [BetterXBDM fork](https://github.com/theaperturecat/BetterXBDM/blob/main/xbdm/dmserv.c) has an additional alias. A command name does not guarantee a working implementation.
-- **JRPC2-v2** uses [XeAssert's JRPC2 handler](https://github.com/XeAssert/XDRPC/blob/2f60abdc4356522ecca0827643db2e8684d878bf/XDRPC/XDRPC/JRPC2.h#L383-L679), revision `2f60abd`, and the two supplied JRPC2 samples (`b8e28591` and `d8d520b9`). The request handler is at `0x9190DA30` and the file hook at `0x9190AC68`. The [MemoryEngine360 client](https://github.com/AngryCarrot789/MemoryEngine360/blob/01f9b84a7b9dfe180ad3ad6ca203bf32118ce8f3/Xbox/MemEngine360.Xbox360XBDM/Consoles/Xbdm/Jrpc2FeaturesImpl.cs) illustrates a different kernel-query count marker and pending-result checks. The [client enum](https://github.com/AngryCarrot789/MemoryEngine360/blob/01f9b84a7b9dfe180ad3ad6ca203bf32118ce8f3/MemEngine360/Connections/Features/IFeatureXboxJRPC2.cs#L110-L121) illustrates the type 9 ambiguity.
-- **XDRPC-v4** uses [XeAssert's XDRPC source](https://github.com/XeAssert/XDRPC/blob/2f60abdc4356522ecca0827643db2e8684d878bf/XDRPC/XDRPC/XDRPC.cpp), revision `2f60abd`, specifically `HrRemoteProcedureCall` and `PatchXBDMAddresses`. The setup handler can return error text with a success status. A readiness response is only the start of a transfer.
+### 400–599 · Error replies
+
+Bridge marks these statuses as Error response. Check the command and the reply text together. For an upload, look for the status after the data as well as the initial reply.
+
+### 400 · Bad parameter
+
+If the reply says bad parameter, compare the request fields with the command's Reference entry. Check for missing values and malformed arguments.
+
+### 404 · Unmapped memory on setmem
+
+Check the reported byte count. A reply such as 404- set 0 bytes reports that no bytes were written. A larger count can indicate a partial write.
+
+### 414 · Access denied on upload
+
+Look for 414- access denied before the transfer or in the final reply. Compare the recorded byte count with the declared length to see how far the exchange progressed.
+
+### Checking the recording
+
+Check the direction, connection, byte range, gaps and storage errors. A successful local send alone cannot establish peer receipt. When Bridge loses a message boundary, use Raw events for the remaining bytes.
+
+## Plugins
+
+### Monitor and plugin differences
+
+XBDM exposes 63 verbs in the reviewed build. A bare consolefeatures query reports debugging capabilities and may include a RAM flag.
+
+JRPC2 v2 uses consolefeatures for extension requests and passes bare queries to the native handler. A separate hook can restrict selected getfile downloads.
+
+XDRPC includes JRPC2. Two supported XBDM layouts also install a separate rpc handler with version 4. The development-kit branch shows only the JRPC2 hook. Bridge preserves unsupported binary exchanges in Raw events.
+
+An older JRPC sample listens on port 1409. Its greeting mentions JRPC2. Direct connections to that listener bypass a bridge configured for port 730.
+
+RPC and XRPC samples watch a memory buffer. Their workers have no separate XBDM verb registration in the reviewed samples. Ordinary memory requests alone cannot identify a plugin.
+
+### JRPC2 operations
+
+Types 0 through 8 select a result format. In order, these are no return value, integer, string, floating-point number, byte, integer array, floating-point array, byte array and 64-bit integer. A buf_addr follow-up checks a pending result. Match it to the earlier exchange on the same connection.
+
+Types 9 through 18 select specific operations. In order, these are function lookup, CPU-key query, shutdown, notification, kernel build, LED settings, temperature, current title ID, motherboard family and conditional memory update registration.
+
+The dispatcher uses type 9 for lookup. Some client enums and a return helper also use 9 for a 64-bit array. Bridge requires the lookup argument shape before identifying the operation.
+
+The published temperature handler reads the same field for selectors 0 and 1. The two reviewed JRPC2 samples differ in six instructions in that handler. Physical sensor mapping remains unverified.
+
+## Sources
+
+The Reference tab and CLI explain describe requests from the reviewed monitor and plugins. Other builds can behave differently. A truncated preview, unknown version or ambiguous argument list falls back to the verb. The decoder determines message boundaries independently.
+
+### Source locations
+
+The reviewed XBDM sample 94a9b2ac has 63 commands. Its dispatcher is at 0x9101ABF8 and its native feature handler is at 0x9100B820. The handler name in each entry identifies the relevant function.
+
+The JRPC2 plugin handles versioned requests and hooks file downloads. The reviewed samples b8e28591 and d8d520b9 have the request handler at 0x9190DA30 and file hook at 0x9190AC68.
+
+The XDRPC plugin handles rpc setup and selects hooks based on the monitor layout.
+
+The older JRPC sample f41581d9 has listener setup at 0x91175408 and a connection handler at 0x9117A1C0. The RPC sample 84bc49f0 and XRPC sample 11fc1d49 have worker loops at 0x91C06B58 and 0x91C06A48 respectively. These are static observations. Sample identifiers are SHA-256 prefixes.
+
+### Historical recordings
+
+Practice recordings and historical simulator journals have their own source labels. Their replies describe those sessions. The old evidence IDs remain search aliases. The repository's historical notes document the original examples and their limits.
+
+## Historical search aliases
 
 | Catalog IDs | What the entry describes | Limit |
 | --- | --- | --- |
@@ -69,4 +110,4 @@ The historical delete example describes a simulated filesystem. The bridge does 
 
 ## Checking a change
 
-Use [catalog tests](../tests/XbdmBridge.Tests/CommandKnowledgeTests.cs) for offline explanations and [discovery tests](../tests/XbdmBridge.Tests/ProxyDiscoveryTests.cs) for synthetic framing examples. Document the source, version, locator and limitations of new interpretations. Distinguish synthetic test results from observed bytes and independently confirmed effects. The [relay](TRANSPORT.md) forwards traffic independently of the catalog.
+Use the catalog tests in CommandKnowledgeTests.cs and the synthetic framing examples in ProxyDiscoveryTests.cs. Document the source, version, locator and limitations of new interpretations. Distinguish synthetic results, observed bytes and independently confirmed effects. The relay forwards traffic independently of the catalog.

@@ -3,10 +3,11 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <DockPanel>
         <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-            <Label Content="_Search commands or evidence IDs" Target="{Binding ElementName=KnowledgeSearch}"
+            <Label Content="_Search by command, purpose, field or plugin" Target="{Binding ElementName=KnowledgeSearch}"
                    Foreground="{StaticResource Muted}" Padding="0,0,0,5" />
             <DockPanel>
                 <Button x:Name="BrowseButton" DockPanel.Dock="Right" Content="Browse all" Click="BrowseAll" Margin="6,0,0,0" Padding="8,4" />
+                <Button DockPanel.Dock="Right" Content="Reply codes" Click="OpenGuide" Margin="6,0,0,0" Padding="8,4" />
                 <TextBox x:Name="KnowledgeSearch" MaxLength="256" TextChanged="SearchChanged"
                          AutomationProperties.Name="Search command knowledge" />
             </DockPanel>
@@ -31,13 +32,22 @@
             <ListBox x:Name="KnowledgeResults" SelectionChanged="KnowledgeSelected"
                      Background="{StaticResource ShellBackground}" Foreground="{StaticResource ShellText}"
                      BorderBrush="{StaticResource Edge}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                     ScrollViewer.VerticalScrollBarVisibility="Auto" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                     ScrollViewer.VerticalScrollBarVisibility="Auto" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.VirtualizationMode="Recycling"
                      ItemContainerStyle="{StaticResource ResearchListItem}" AutomationProperties.Name="Matching command explanations">
+                <ListBox.GroupStyle>
+                    <GroupStyle>
+                        <GroupStyle.HeaderTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Name}" Style="{StaticResource Section}" Margin="8,10,8,4" />
+                            </DataTemplate>
+                        </GroupStyle.HeaderTemplate>
+                    </GroupStyle>
+                </ListBox.GroupStyle>
                 <ListBox.ItemTemplate>
                     <DataTemplate>
                         <StackPanel>
                             <TextBlock Text="{Binding Key}" TextWrapping="Wrap" />
-                            <TextBlock Text="{Binding Evidence}" Style="{StaticResource StatusText}" FontSize="12" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding Meaning}" Style="{StaticResource StatusText}" FontSize="12" TextWrapping="Wrap" />
                         </StackPanel>
                     </DataTemplate>
                 </ListBox.ItemTemplate>

@@ -7,12 +7,13 @@ namespace XbdmBridge.Server;
 internal static class Jrpc2Reference
 {
     private const string Evidence = "JRPC2-v2";
-    private const string CallArguments = "The request identifies a function and carries encoded arguments. The type selects the result format.";
-    private const string CallLimits = "A buffer address indicates a pending result. The return type alone cannot identify the function or prove it ran.";
+    private const string Source = "JRPC2";
+    private const string CallArguments = "The request identifies a function and carries encoded arguments. The type selects the result format. Array calls use as for the element count.";
+    private const string CallLimits = "A buf_addr reply means the result is pending. The return type alone cannot identify the function or prove it ran.";
 
     private static CommandExplanation Operation(int type, string meaning, string arguments, string reply, string limits) =>
         new("consolefeatures", meaning, arguments, reply, limits, Evidence)
-        { RequestPattern = $"JRPC2 ver=2 type={type}" };
+        { RequestPattern = $"JRPC2 ver=2 type={type}", Source = Source };
 
     private static CommandExplanation Call(int type, string result, string reply) =>
         Operation(type, "Request a remote call with " + result, CallArguments, reply, CallLimits);
@@ -20,41 +21,41 @@ internal static class Jrpc2Reference
     // The index is the request type, not an argument tag or a client-side enum.
     private static readonly CommandExplanation[] Operations =
     [
-        Call(0, "no return value", "S_OK or a pending buffer address"),
-        Call(1, "an integer result", "Hexadecimal integer or a pending buffer address"),
-        Call(2, "a string result", "Text or a pending buffer address"),
-        Call(3, "a floating-point result", "Decimal number or a pending buffer address"),
-        Call(4, "a byte result", "Hexadecimal value or a pending buffer address"),
-        Call(5, "an integer array result", "Comma-separated hexadecimal values or a pending buffer address"),
-        Call(6, "a floating-point array result", "Comma-separated decimal values or a pending buffer address"),
-        Call(7, "a byte array result", "Comma-separated byte values or a pending buffer address"),
-        Call(8, "a 64-bit integer result", "Hexadecimal integer or a pending buffer address"),
+        Call(0, "no return value", "S_OK acknowledges the call."),
+        Call(1, "an integer result", "Hexadecimal integer"),
+        Call(2, "a string result", "Text. Treat the original reply as potentially private."),
+        Call(3, "a floating-point result", "Decimal number. The result type gives no units."),
+        Call(4, "a byte result", "Hexadecimal value without a fixed display width"),
+        Call(5, "an integer array result", "Comma-separated hexadecimal integers. A nonempty array ends with a semicolon."),
+        Call(6, "a floating-point array result", "Comma-separated decimal values. A nonempty array ends with a semicolon."),
+        Call(7, "a byte array result", "Comma-separated decimal bytes. A nonempty array ends with a semicolon."),
+        Call(8, "a 64-bit integer result", "Hexadecimal integer without a fixed display width"),
         Operation(9, "Look up a function by module and ordinal", "Encoded module name and ordinal",
-            "Hexadecimal address or an error", "The reviewed request handler uses type 9 for lookup. Some client enums also use 9 for a 64-bit array."),
+            "Hexadecimal address or an error", "The handler uses type 9 for lookup. Some client enums use 9 for a 64-bit array. Check the argument shape."),
         Operation(10, "Request CPU-key information", "No operation arguments",
-            "32 hexadecimal characters or an error", "Sensitive on real hardware. Keep the reply private."),
+            "32 hexadecimal characters or an error", "Keep the reply private. XBDM also has a separate getcpukey verb."),
         Operation(11, "Request console shutdown", "No operation arguments",
             "The connection may close without a reply", "A disconnect alone cannot establish shutdown."),
         Operation(12, "Request an on-screen notification", "Encoded message and notification icon",
-            "S_OK or an error", "The message may be private. A reply cannot confirm that it appeared on screen."),
-        Operation(13, "Request the kernel build number", "The reviewed clients use an empty argument list or a legacy count marker.",
-            "Decimal build number", "The value describes the reported build."),
+            "S_OK or an error", "The message may be private. S_OK acknowledges the request. Check the display separately."),
+        Operation(13, "Request the kernel build number", "An empty argument list or a legacy count of four with no argument pairs",
+            "Decimal build number", "Compare the reported build with systeminfo. Both request forms identify this query."),
         Operation(14, "Request a change to the console LEDs", "Four encoded light settings",
-            "S_OK or an error", "The reply cannot confirm the physical light state."),
-        Operation(15, "Request a temperature reading", "One sensor selector",
-            "Hexadecimal value", "Client labels and physical sensors can differ. The reviewed builds differ in this handler."),
+            "S_OK or an error", "The handler combines the four settings. Check the physical lights separately."),
+        Operation(15, "Request a temperature reading", "One sensor selector from 0 through 3",
+            "Raw hexadecimal value", "The published handler reads the same field for selectors 0 and 1. Historical clients label them processor and graphics. The sample labels 2 eDRAM and 3 motherboard. Sensor mapping varies by build."),
         Operation(16, "Request the current title ID", "No operation arguments",
-            "Hexadecimal title ID", "The reported title may change during a session."),
+            "Hexadecimal title ID", "Compare with a later query after a title change."),
         Operation(17, "Request the motherboard type", "No operation arguments",
-            "Board family name or an unknown result", "The native consoletype query describes the console category."),
+            "Board family name or Unknown", "The handler maps hardware flags to a family. Native consoletype reports a console category."),
         Operation(18, "Register a conditional memory update", "Encoded update and optional value and title conditions",
-            "Acknowledgment or a limit error", "An acknowledgment describes registration. It cannot establish that the condition was met or that a write occurred.")
+            "ok or a limit error", "The handler can return ok without adding a new entry. Check registration and any later change separately.")
     ];
 
     private static readonly CommandExplanation FollowUp = new("consolefeatures", "Check a pending JRPC2 result",
-        "A buffer address from an earlier response", "Another pending indication or the requested result",
-        "Compare the preceding exchange on the same connection. The address alone cannot identify the original operation.", Evidence)
-    { RequestPattern = "JRPC2 buf_addr" };
+        "buf_addr from an earlier response", "Another pending indication or the requested result",
+        "Match the buffer identifier on the same connection. The address alone cannot identify the original operation. XDRPC uses a separate binary setup.", Evidence)
+    { RequestPattern = "JRPC2 buf_addr", Source = Source };
 
     internal static IEnumerable<CommandExplanation> Entries => Operations.Append(FollowUp);
 
@@ -80,12 +81,13 @@ internal static class Jrpc2Reference
                 fields += 2;
         }
         if (args.Count != fields || !MatchesParameters(type, parameters)) return null;
-        return Operations[type];
+        // The validated type 15 shape ends with the one-digit selector and a backslash.
+        return type == 15 ? Operations[type] with { Selector = parameters[^2].ToString() } : Operations[type];
     }
 
     private static bool MatchesParameters(uint type, string parameters)
     {
-        // MemoryEngine360 sends this count marker without argument pairs for its build query.
+        // Some clients send a count of four without argument pairs for the build query.
         if (type == 13 && parameters == @"A\0\A\4\") return true;
         var parts = parameters.Split('\\');
         if (parts.Length < 5 || parts[0] != "A" || parts[2] != "A" || parts[^1].Length != 0 ||
