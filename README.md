@@ -2,7 +2,7 @@
 
 Record the traffic between an Xbox 360 tool and a console, then inspect each request and reply offline. The Windows desktop app and CLI forward bytes unchanged and save both directions locally.
 
-**[Download v1.2.0 for Windows x64](https://github.com/Mountain5221/XBDM-Bridge/releases/download/v1.2.0/XbdmBridge-1.2.0-win-x64.zip)** · [Release notes](https://github.com/Mountain5221/XBDM-Bridge/releases/tag/v1.2.0) · [SHA-256 checksum](https://github.com/Mountain5221/XBDM-Bridge/releases/download/v1.2.0/XbdmBridge-1.2.0-win-x64.zip.sha256)
+**[Download v1.3.0 for Windows x64](https://github.com/Mountain5221/XBDM-Bridge/releases/download/v1.3.0/XbdmBridge-1.3.0-win-x64.zip)** · [Release notes](https://github.com/Mountain5221/XBDM-Bridge/releases/tag/v1.3.0) · [SHA-256 checksum](https://github.com/Mountain5221/XBDM-Bridge/releases/download/v1.3.0/XbdmBridge-1.3.0-win-x64.zip.sha256)
 
 For 64-bit Windows 10 or 11. The ZIP includes .NET. Verify the checksum and extract the entire folder before opening `XbdmBridge.App.exe`. The executables are unsigned, so Windows may show a warning.
 
@@ -18,7 +18,7 @@ For 64-bit Windows 10 or 11. The ZIP includes .NET. Verify the checksum and extr
 
 ## Record a session
 
-**Only connect to a target you have permission to use.** Forwarded commands can change the console. Recordings can contain keys, memory contents and entire files. Read the [privacy guide](docs/PRIVACY.md) before capturing or sharing anything.
+Forwarded commands can change the console. Recordings can contain keys, memory contents and entire files. Read the [privacy guide](docs/PRIVACY.md) before capturing or sharing anything.
 
 1. In **Capture**, enter the console's private IPv4 address and port. Choose **Start capture**.
 2. Point your tool at the **Local listener** address shown in the app. The default is `127.0.0.1:730`.
@@ -34,7 +34,7 @@ See the [capture guide](docs/GETTING_STARTED.md) for storage options and notes. 
 ## How it works
 
 ```text
-Local tool  <── TCP loopback ──>  XBDM Bridge  <── TCP ──>  Authorized console
+Local tool  <── TCP loopback ──>  XBDM Bridge  <── TCP ──>  Xbox 360
                                       │
                                 Local journal
                                       │

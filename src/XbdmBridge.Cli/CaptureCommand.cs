@@ -22,7 +22,7 @@ internal sealed class CaptureCommand(CliContext context, CaptureProxy proxy, boo
         string target = a.Text("target");
         if (!IPAddress.TryParse(target, out var address) || address.ToString() != target ||
             !CaptureProxy.IsAllowedTarget(address))
-            throw new CliUsageException("Give an explicitly authorized private IPv4 or loopback address with --target.");
+            throw new CliUsageException("Specify a private IPv4 or loopback address with --target.");
         int targetPort = (int)a.Number("target-port", ListenerOptions.DefaultPort, 1, 65535);
         int port = (int)a.Number("port", ListenerOptions.DefaultPort, 0, 65535);
         var defaults = new TransportLimits();

@@ -17,7 +17,7 @@ Windows is the only supported platform. The headless projects target plain `net1
 
 ## Relay
 
-`CaptureProxy` listens on loopback only and forwards each accepted client to one explicitly selected target: a private IPv4 console address (10/8, 172.16/12, 192.168/16) or a loopback mock on a different port. Each desktop or CLI start authorizes the target. An incoming client triggers the upstream connection.
+`CaptureProxy` listens on loopback only and forwards each accepted client to one explicitly selected target: a private IPv4 console address (10/8, 172.16/12, 192.168/16) or a loopback mock on a different port. The desktop app uses the address shown in **Capture**. The CLI requires --target for each start. An incoming client triggers the upstream connection.
 
 Two bounded byte pumps per connection move bytes unchanged in each direction. Received bytes are recorded before they are forwarded, and successful sends are recorded separately. Half-close, cancellation, connection limits and deterministic teardown are preserved. The relay never consults a decoder, parser or command catalog, so unknown commands and opaque binary traffic pass through untouched.
 
