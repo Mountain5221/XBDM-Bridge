@@ -11,6 +11,7 @@
   <ItemGroup>
     <ProjectReference Include="../XbdmBridge.Server/XbdmBridge.Server.csproj" />
     <Resource Include="Assets/XbdmBridge.ico" />
+    <EmbeddedResource Include="../../docs/PROTOCOL_EVIDENCE.md" LogicalName="PROTOCOL_EVIDENCE.md" />
     <InternalsVisibleTo Include="XbdmBridge.App.Tests" />
   </ItemGroup>
 </Project>

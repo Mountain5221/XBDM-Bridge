@@ -17,6 +17,8 @@ public partial class HelpView : UserControl
 
     private void OpenPractice(object sender, RoutedEventArgs e) => PracticeRequested?.Invoke(this, EventArgs.Empty);
 
+    private void OpenGuide(object sender, RoutedEventArgs e) => ReferenceGuideDialog.Open(this);
+
     private sealed record HelpTopic(string Title, string[] Paragraphs);
 
     private static readonly HelpTopic[] GuideTopics =
@@ -31,7 +33,7 @@ public partial class HelpView : UserControl
         new("Storage", ["Recordings shows where recordings are stored. Settings → Open data folder opens it in Explorer. Choose default, portable or custom storage in Settings, save it, then restart. The location changes only after a restart, and existing files are not moved. Use Open file… to open a recording from an older location. Notes and saved files use the current location. Keep recordings and saved files private."]),
         new("Command line", ["The CLI does everything this app does with saved recordings: list and open them, read activity, transactions, raw events and file requests, manage saved files and archive notes, and search the command reference. For foreground capture, use capture --target with the console's private IPv4 address or a loopback address. Enter begin NAME, finish and stop on standard input. Use --json for machine-readable output.", "In a published folder, run XbdmBridge.Cli.exe next to this app. From a source checkout, use dotnet run --project src/XbdmBridge.Cli -c Release -- followed by a command. Run --help for every command and option.", "In a published folder the CLI uses this app's storage, the Active storage location in Settings, so it sees the same recordings. Use --root to choose another folder, or --root . for the current folder. Start with recordings, which prints each recording's full path, then pass a path to overview, activity, transactions or file-requests.", "Exports of private data need --confirm-private and never overwrite an existing file. The getting-started guide has examples."]),
         new("Command knowledge", ["Select a transaction and choose Command knowledge to see its reviewed entry alongside the recording. Reference has the same catalog. In the recording inspector, Return to selected request restores the contextual explanation after browsing.",
-            "Search for consolefeatures to compare the native XBDM query with JRPC2 operations. An exact match uses the full reviewed request. A reviewed request shape uses the version, type and argument structure. An incomplete or ambiguous request gets the general verb explanation.",
+            "Search by command, purpose, field or plugin. Search for consolefeatures to compare the native XBDM query with JRPC2 operations. Exact matches and recognized request shapes share the same explanation. An incomplete or ambiguous request gets the general verb explanation. Open Reply codes for the offline guide.",
             "XDRPC includes JRPC2 and can add the rpc command. If Bridge cannot decode a binary exchange, inspect Raw events. A direct connection to the older JRPC listener bypasses the XBDM bridge. Ordinary memory requests alone cannot identify RPC or XRPC."])
     ];
 

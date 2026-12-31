@@ -11,6 +11,7 @@ This file is for the downloaded Windows folder. Building from source is covered 
 - [GETTING_STARTED.md](GETTING_STARTED.md): the full user guide.
 - [TRANSPORT.md](TRANSPORT.md): how forwarding and recording behave.
 - [PRIVACY.md](PRIVACY.md) explains local data, exports and cleanup.
+- [PROTOCOL_EVIDENCE.md](PROTOCOL_EVIDENCE.md) explains reply codes, command sources and build differences.
 - `LICENSE.txt` contains the XBDM Bridge MIT license.
 - `licenses/` contains the bundled .NET runtime licenses and notices.
 
