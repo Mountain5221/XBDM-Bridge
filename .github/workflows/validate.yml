@@ -19,6 +19,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   validate:
+    # Keep the Windows check name stable for the main branch ruleset.
+    name: validate (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
