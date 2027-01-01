@@ -6,7 +6,9 @@ From the repository root:
 
     pwsh -NoProfile -File ./scripts/validate.ps1
 
-Or run the individual stages:
+On Linux x64 the same script builds and tests the headless projects only. Use a glibc-based distribution. To run just the headless tests on either platform, use `dotnet test tests/XbdmBridge.Tests -c Release`.
+
+On Windows, the individual stages are:
 
     dotnet --info
     dotnet restore XbdmBridge.slnx
@@ -21,13 +23,25 @@ On Windows, run the desktop app with `dotnet run --project src/XbdmBridge.App -c
 
 Use a serviced .NET 10 SDK for distribution. SDK 10.0.405 targets runtime 10.0.16. Check `dotnet --version` in the checkout before publishing. Updating the shared runtime alone does not refresh self-contained builds.
 
-Before each release, check the [current .NET 10 servicing release](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) and review the minimum in `Copy-RuntimeNotices` in `scripts/publish.ps1`. The script reads both published runtime configurations and rejects mismatched versions or versions below 10.0.16. This is an offline minimum check. It does not discover future patches.
+Before each release, check the [current .NET 10 servicing release](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) and review the minimum in `Copy-RuntimeNotices` in `scripts/publish.ps1`. The script checks the published runtime configurations and rejects mismatched versions or versions below 10.0.16. This is an offline minimum check. It does not discover future patches.
 
-The package includes the matching runtime pack licenses under `licenses/`, including the Core runtime third-party notices. Publication stops before ZIP creation if required files are missing or empty. Use a fresh output folder when retrying.
+The package includes the matching runtime pack licenses under `licenses/`, including the Core runtime third-party notices. Publication stops before archive creation if required files are missing or empty. Use a fresh output folder when retrying.
 
 `pwsh -NoProfile -File ./scripts/publish.ps1` publishes the desktop app and CLI as one self-contained Windows x64 folder at `artifacts/publish/XbdmBridge-<version>-win-x64`, with `LICENSE.txt` and the release documentation: [RELEASE_README.md](RELEASE_README.md) copied as `README.md`, plus `GETTING_STARTED.md`, `TRANSPORT.md`, `PRIVACY.md` and `PROTOCOL_EVIDENCE.md`. Public packages omit debug symbols. The release README is written for downloaded copies; keep it in step with the app. The script fails if any of these files links to a relative file that is not in the published folder. Add `-Zip` for a zip beside it, or `-Output <folder>` for another location. The folder runs without an installed .NET runtime: start `XbdmBridge.App.exe`, or run `XbdmBridge.Cli.exe --help`. The script runs no tests (run `validate.ps1` first), refuses to overwrite earlier output, and creates no tag or release. The version comes from `Directory.Build.props`.
 
-Default storage is `%LOCALAPPDATA%\XbdmBridge` wherever the app runs, so source builds and downloaded copies share recordings. Version 1.1.0 and earlier used the checkout when running inside it. If recordings, saved files or notes remain there, **Recordings** and the CLI `recordings` command show where they are. Nothing is moved automatically. Close the app and move the checkout's `captures-local`, `sessions-local` and `data` folders to the new location, merging any folders that already exist. To keep using the checkout, choose **Settings → Custom local folder** and select it. Each build output folder has its own storage setting.
+On Linux x64, run the validation script first, then publish and check the extracted CLI.
+
+```sh
+pwsh -NoProfile -File ./scripts/publish.ps1 -Runtime linux-x64
+tar -xzf artifacts/publish/XbdmBridge-*-linux-x64.tar.gz
+cd XbdmBridge-*-linux-x64
+./XbdmBridge.Cli --version
+./XbdmBridge.Cli --help
+```
+
+The Linux package contains the self-contained CLI, the [Linux README](LINUX_README.md), the same user guides and the Core runtime notices. The script writes a folder and a tar.gz archive beside it to preserve executable permissions. Use a fresh output folder or pass `-Output`. Linux publishing requires `tar` and a Linux x64 host for the executable check.
+
+On Windows, default storage is `%LOCALAPPDATA%\XbdmBridge` wherever the app runs, so source builds and downloaded copies share recordings. Version 1.1.0 and earlier used the checkout when running inside it. If recordings, saved files or notes remain there, **Recordings** and the CLI `recordings` command show where they are. Nothing is moved automatically. Close the app and move the checkout's `captures-local`, `sessions-local` and `data` folders to the new location, merging any folders that already exist. To keep using the checkout, choose **Settings → Custom local folder** and select it. Each build output folder has its own storage setting.
 
 ## Local research
 
@@ -51,4 +65,4 @@ The hook runs `scripts/check-secrets.ps1` on staged changes and blocks the commi
 - .NET 10, nullable, deterministic builds and warnings-as-errors. xUnit v2 and runner/Test SDK versions are explicitly pinned. Transitive lock files are not used.
 - Typed IDs and immutable byte-range metadata keep recording separate from parsing. The relay never depends on a decoder; offline readers interpret recordings afterwards.
 - The listener is loopback-only, port 730 by default, or an available port when set to 0 (tests use 0). Queue, capture, line and deadline limits are bounded defaults chosen by the bridge, not protocol facts.
-- Windows is the only supported platform. XBDM clients and Xbox Neighborhood are Windows tools, so the bridge is used on Windows or in a Windows VM. Core, Server and CLI keep plain `net10.0` targets only because they need no Windows API; that is not a Linux support claim. GitHub Actions validates on Windows only, for every pull request and push to `main`, and can also be started from the Actions tab. Run `validate.ps1` locally before opening a pull request.
+- GitHub Actions validates the full solution on Windows and the CLI on Ubuntu x64 for pull requests and pushes to `main`. The Linux job also extracts and runs the self-contained package. Run `validate.ps1` locally before opening a pull request.

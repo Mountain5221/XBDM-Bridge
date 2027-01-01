@@ -1,8 +1,10 @@
 # Requires PowerShell 7 and the .NET 10 SDK.
-# Publishes the desktop app and CLI as one self-contained Windows x64 folder.
+# Publishes the Windows desktop and CLI together or the Linux CLI alone.
 # Runs no tests: use validate.ps1 first. Creates no tag, release or upload.
 [CmdletBinding()]
 param(
+    [ValidateSet('win-x64', 'linux-x64')]
+    [string]$Runtime = 'win-x64',
     [string]$Output,
     [switch]$Zip
 )
@@ -21,12 +23,10 @@ function Copy-RuntimeNotices {
     param([string]$Folder)
     # Review this floor against the current .NET servicing release before shipping.
     $minimum = [version]'10.0.16'
-    $packs = @{
-        'Microsoft.NETCore.App' = @('LICENSE.TXT', 'THIRD-PARTY-NOTICES.TXT')
-        'Microsoft.WindowsDesktop.App' = @('LICENSE')
-    }
+    $packs = @{ 'Microsoft.NETCore.App' = @('LICENSE.TXT', 'THIRD-PARTY-NOTICES.TXT') }
+    if ($Runtime -eq 'win-x64') { $packs['Microsoft.WindowsDesktop.App'] = @('LICENSE') }
     $selected = $null
-    foreach ($project in 'XbdmBridge.App', 'XbdmBridge.Cli') {
+    foreach ($project in $projects) {
         $config = Get-Content -Raw -LiteralPath (Join-Path $Folder "$project.runtimeconfig.json") | ConvertFrom-Json
         $frameworks = @($config.runtimeOptions.includedFrameworks)
         $expected = @('Microsoft.NETCore.App')
@@ -44,7 +44,7 @@ function Copy-RuntimeNotices {
     }
 
     # Follow NuGet's restore locations, including custom package caches.
-    $assets = Get-Content -Raw -LiteralPath 'src/XbdmBridge.App/obj/project.assets.json' | ConvertFrom-Json -AsHashtable
+    $assets = Get-Content -Raw -LiteralPath "src/$($projects[0])/obj/project.assets.json" | ConvertFrom-Json -AsHashtable
     foreach ($name in $packs.Keys) {
         $id = "$name.Runtime.$runtime".ToLowerInvariant()
         $pack = $assets.packageFolders.Keys | ForEach-Object { Join-Path $_ $id $selected } |
@@ -80,7 +80,14 @@ function Test-PackageLinks {
 }
 
 $repository = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$runtime = 'win-x64'
+$linux = $Runtime -eq 'linux-x64'
+if ($linux -and (!$IsLinux -or [Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'X64')) {
+    throw 'Publish linux-x64 on Linux x64 to verify the executable.'
+}
+if ($linux -and $Zip) { throw 'Linux packages use tar.gz. Omit -Zip.' }
+[string[]]$projects = if ($linux) { 'XbdmBridge.Cli' } else { 'XbdmBridge.App', 'XbdmBridge.Cli' }
+$cli = if ($linux) { 'XbdmBridge.Cli' } else { 'XbdmBridge.Cli.exe' }
+$readme = if ($linux) { 'LINUX_README.md' } else { 'RELEASE_README.md' }
 $version = ([xml](Get-Content -Raw (Join-Path $repository 'Directory.Build.props'))).Project.PropertyGroup.Version
 if ([string]::IsNullOrWhiteSpace($version)) { throw 'Directory.Build.props has no Version.' }
 
@@ -89,20 +96,21 @@ if ([string]::IsNullOrWhiteSpace($Output)) {
     $Output = Join-Path $repository "artifacts/publish/$name"
 }
 $Output = [System.IO.Path]::GetFullPath($Output)
-$zipPath = "$Output.zip"
+$archive = if ($linux) { "$Output.tar.gz" } else { "$Output.zip" }
 if (Test-Path -LiteralPath $Output) { throw "Output folder already exists: $Output. Remove it or pass -Output." }
-if ($Zip -and (Test-Path -LiteralPath $zipPath)) { throw "Zip already exists: $zipPath. Remove it or pass -Output." }
+if (($linux -or $Zip) -and (Test-Path -LiteralPath $archive)) { throw "Archive already exists: $archive. Remove it or pass -Output." }
 
 Push-Location $repository
 try {
     $common = @('-c', 'Release', '-r', $runtime, '--self-contained', 'true', '-p:PublishReadyToRun=false',
         '-p:DebugType=None', '-p:DebugSymbols=false', '-p:CopyOutputSymbolsToPublishDirectory=false', '-o', $Output)
-    Invoke-Checked dotnet (@('publish', 'src/XbdmBridge.App/XbdmBridge.App.csproj') + $common)
-    Invoke-Checked dotnet (@('publish', 'src/XbdmBridge.Cli/XbdmBridge.Cli.csproj') + $common)
+    foreach ($project in $projects) {
+        Invoke-Checked dotnet (@('publish', "src/$project/$project.csproj") + $common)
+    }
     Copy-RuntimeNotices $Output
     Copy-Item -LiteralPath (Join-Path $repository 'LICENSE') -Destination (Join-Path $Output 'LICENSE.txt')
     # Release documentation: a README for downloaded copies plus the user guides, flat beside the programs.
-    Copy-Item -LiteralPath (Join-Path $repository 'docs/RELEASE_README.md') -Destination (Join-Path $Output 'README.md')
+    Copy-Item -LiteralPath (Join-Path $repository "docs/$readme") -Destination (Join-Path $Output 'README.md')
     foreach ($guide in 'GETTING_STARTED.md', 'TRANSPORT.md', 'PRIVACY.md', 'PROTOCOL_EVIDENCE.md') {
         Copy-Item -LiteralPath (Join-Path $repository "docs/$guide") -Destination (Join-Path $Output $guide)
     }
@@ -111,20 +119,24 @@ try {
     }
     Test-PackageLinks $Output
 
-    foreach ($exe in 'XbdmBridge.App.exe', 'XbdmBridge.Cli.exe') {
-        if (-not (Test-Path -LiteralPath (Join-Path $Output $exe))) { throw "Publish did not produce $exe." }
+    if (!$linux -and !(Test-Path -LiteralPath (Join-Path $Output 'XbdmBridge.App.exe'))) {
+        throw 'Publish did not produce XbdmBridge.App.exe.'
     }
-    $reported = & (Join-Path $Output 'XbdmBridge.Cli.exe') --version
+    $reported = & (Join-Path $Output $cli) --version
     if ($LASTEXITCODE -ne 0 -or ($reported -join "`n") -notmatch "^$([regex]::Escape($version))") {
         throw "Published CLI reported '$reported', expected $version."
     }
 
-    if ($Zip) {
-        Compress-Archive -Path (Join-Path $Output '*') -DestinationPath $zipPath
-        Write-Host "Zip: $zipPath"
+    if ($linux) {
+        Invoke-Checked tar @('-czf', $archive, '-C', (Split-Path -Parent $Output), '--', (Split-Path -Leaf $Output))
+        Write-Host "Archive: $archive"
+    } elseif ($Zip) {
+        Compress-Archive -Path (Join-Path $Output '*') -DestinationPath $archive
+        Write-Host "Zip: $archive"
     }
     Write-Host "Published XBDM Bridge $version to $Output"
-    Write-Host 'Default storage: %LOCALAPPDATA%\XbdmBridge. Settings can switch to Portable or a Custom folder.'
+    if ($linux) { Write-Host 'Run ./XbdmBridge.Cli recordings to see the active research root.' }
+    else { Write-Host 'Default storage: %LOCALAPPDATA%\XbdmBridge. Settings can switch to Portable or a Custom folder.' }
 }
 finally {
     Pop-Location

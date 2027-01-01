@@ -122,7 +122,7 @@ public static class RetainedFileCatalog
         try
         {
             cancellation.ThrowIfCancellationRequested();
-            using (var stream = new FileStream(staging, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using (var stream = PrivateStorage.CreateFile(staging))
             {
                 created = true;
                 stream.Write(current.Payload);

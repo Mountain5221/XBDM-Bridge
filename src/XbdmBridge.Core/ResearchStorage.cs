@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace XbdmBridge.Core;
 
-/// <summary>Per-installation desktop storage choice, saved beside the program. The CLI resolves the same
+/// <summary>Per-installation storage choice, saved beside the program. The CLI resolves the same
 /// choice from its own folder when --root is not given.</summary>
 public sealed record ResearchStorageChoice(string Mode, string? Folder = null);
 
@@ -65,7 +65,7 @@ public static class ResearchStorage
         }
         if (!Path.IsPathFullyQualified(root) ||
             (OperatingSystem.IsWindows() && Path.GetPathRoot(root) is not { Length: 3 }))
-            throw new ArgumentException("Choose an absolute local drive folder.");
+            throw new ArgumentException("Choose an absolute local folder.");
         return new ResearchPaths(root);
     }
 
@@ -105,13 +105,13 @@ public static class ResearchStorage
         var paths = Resolve(executableDirectory, localApplicationData, choice);
         var bytes = JsonSerializer.SerializeToUtf8Bytes(choice, Options);
         if (bytes.Length > MaxSettingsBytes) throw new ArgumentException("Storage setting is too long.");
-        Directory.CreateDirectory(paths.Root);
+        PrivateStorage.CreateDirectory(paths.Root);
         string file = Path.Combine(executableDirectory, SettingsName);
         string staging = Path.Combine(executableDirectory, Guid.NewGuid().ToString("N") + ".tmp");
         bool created = false;
         try
         {
-            using (var stream = new FileStream(staging, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using (var stream = PrivateStorage.CreateFile(staging))
             {
                 created = true;
                 stream.Write(bytes);

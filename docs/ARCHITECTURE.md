@@ -1,6 +1,6 @@
 # Architecture
 
-XBDM Bridge is a Windows desktop proxy that sits between an existing Xbox 360 tool and a console, records both directions of the XBDM traffic, and reads those recordings offline. This page describes the system as built.
+XBDM Bridge is a proxy that sits between an existing Xbox 360 tool and a console, records both directions of the XBDM traffic, and reads those recordings offline. This page describes the system as built.
 
 ## Projects
 
@@ -8,12 +8,12 @@ XBDM Bridge is a Windows desktop proxy that sits between an existing Xbox 360 to
 | --- | --- | --- |
 | `XbdmBridge.Core` | `net10.0` | Typed IDs, traffic metadata, loopback listener options, research paths, storage choice and capture catalog discovery. No project dependencies. |
 | `XbdmBridge.Server` | `net10.0` | The relay, the capture recorder and journal, and every offline reader and analysis. References Core. No WPF, COM or SDK dependency. |
-| `XbdmBridge.Cli` | `net10.0` | Foreground capture and offline commands using the same Server code as the desktop. Commands use `--root` or the desktop storage choice from the CLI folder. Text output neutralizes control characters. JSON output escapes them. Private exports require `--confirm-private`. The former `serve` command is retired and exits 1. |
+| `XbdmBridge.Cli` | `net10.0` | Foreground capture and offline commands using the same Server code as the desktop. Commands use `--root`, the storage choice beside the CLI or the per-user default. Text output neutralizes control characters. JSON output escapes them. Private exports require `--confirm-private`. The former `serve` command is retired and exits 1. |
 | `XbdmBridge.App` | `net10.0-windows` | The WPF desktop app. Uses Server; keeps sockets and wire framing out of UI code. |
 | `XbdmBridge.Tests` | `net10.0` | xUnit tests for Core, Server and CLI, using synthetic data and loopback sockets only. |
 | `XbdmBridge.App.Tests` | `net10.0-windows` | xUnit tests for desktop logic: capture lifecycle, setup validation, preferences, row formatting, deletion eligibility and error reporting, using temporary folders and loopback sockets only. No windows are shown. |
 
-Windows is the only supported platform. The headless projects target plain `net10.0` because they need no Windows API, not as a portability promise.
+The CLI supports Windows x64 and glibc-based Linux x64. The desktop app requires Windows. Both use the same Core and Server projects.
 
 ## Relay
 
@@ -21,7 +21,7 @@ Windows is the only supported platform. The headless projects target plain `net1
 
 Two bounded byte pumps per connection move bytes unchanged in each direction. Received bytes are recorded before they are forwarded, and successful sends are recorded separately. Half-close, cancellation, connection limits and deterministic teardown are preserved. The relay never consults a decoder, parser or command catalog, so unknown commands and opaque binary traffic pass through untouched.
 
-The CLI reads investigation controls from standard input. It uses the same markers as the desktop and obtains their sequence numbers under the recorder lock. Shutdown waits for the relay to stop and the journal to close before reporting finalization. CLI transfer copies use explicit retention commands.
+The CLI reads investigation controls from standard input. It uses the same markers as the desktop and obtains their sequence numbers under the recorder lock. On Linux, SIGTERM uses the same cancellation path as Ctrl+C. Shutdown waits for the relay to stop and the journal to close before reporting finalization. CLI transfer copies use explicit retention commands.
 
 ## Recording
 
@@ -58,4 +58,4 @@ Long reads run off the UI thread with cancellation and stale-result guards. Note
 
 ## Local data
 
-The research root holds `references-local`, `captures-local`, `sessions-local`, `profiles-local` and `data`. The default root is `%LOCALAPPDATA%\XbdmBridge`. The saved capture address, file copy choice and error records live in the same per-user folder. Earlier versions used the repository folder when running from a checkout, recognized by `XbdmBridge.slnx`. With default storage, the app and CLI point to data left there but never move it. These folders contain private evidence. Git ignores them if they are inside the checkout. Recordings, notes, paths and artifacts are treated as untrusted input, and console paths are never used as host paths.
+The research root holds `references-local`, `captures-local`, `sessions-local`, `profiles-local` and `data`. The Windows default root is `%LOCALAPPDATA%\XbdmBridge`. On Linux the CLI uses `$XDG_DATA_HOME/XbdmBridge` or `~/.local/share/XbdmBridge`. New Linux research directories and files use owner-only permissions at creation. On Windows, the saved capture address, file copy choice and error records live in the same per-user folder. Earlier versions used the repository folder when running from a checkout, recognized by `XbdmBridge.slnx`. With default storage, the app and CLI point to data left there but never move it. These folders contain private evidence. Git ignores them if they are inside the checkout. Recordings, notes, paths and artifacts are treated as untrusted input, and console paths are never used as host paths.

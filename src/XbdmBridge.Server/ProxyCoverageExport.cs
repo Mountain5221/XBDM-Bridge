@@ -1,4 +1,5 @@
 using System.Text.Json;
+using XbdmBridge.Core;
 
 namespace XbdmBridge.Server;
 
@@ -58,7 +59,7 @@ public static class ProxyCoverageExport
         bool created = false;
         try
         {
-            using (var file = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using (var file = PrivateStorage.CreateFile(temporary))
             {
                 created = true;
                 JsonSerializer.Serialize(file, export, new JsonSerializerOptions { WriteIndented = true });

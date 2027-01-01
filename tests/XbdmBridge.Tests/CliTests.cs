@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Text.Json;
 using XbdmBridge.Cli;
 using Xunit;
 
@@ -5,6 +7,30 @@ namespace XbdmBridge.Tests;
 
 public sealed class CliTests
 {
+    [Fact]
+    public async Task LinuxResolvesADataHomeThatDoesNotExistYet()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var start = new ProcessStartInfo("dotnet")
+        {
+            UseShellExecute = false, RedirectStandardOutput = true
+        };
+        string dataHome = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "data home");
+        start.Environment["XDG_DATA_HOME"] = dataHome;
+        start.ArgumentList.Add(typeof(CliEntry).Assembly.Location);
+        start.ArgumentList.Add("recordings");
+        start.ArgumentList.Add("--json");
+        using var process = Process.Start(start)!;
+        var output = await process.StandardOutput.ReadToEndAsync(timeout.Token);
+        await process.WaitForExitAsync(timeout.Token);
+        Assert.Equal(0, process.ExitCode);
+        using var report = JsonDocument.Parse(output);
+        Assert.Equal(Path.Combine(dataHome, "XbdmBridge"), report.RootElement.GetProperty("root").GetString());
+        Assert.False(Directory.Exists(dataHome));
+    }
+
     [Fact]
     public void HelpDescribesCaptureAndOfflineAnalysis()
     {

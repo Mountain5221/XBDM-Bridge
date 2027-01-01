@@ -93,6 +93,45 @@ public sealed class CliCaptureTests : IDisposable
     }
 
     [Fact]
+    public async Task LinuxSigtermFinalizesWhileStdinRemainsOpen()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var token = timeout.Token;
+        var start = new ProcessStartInfo("dotnet")
+        {
+            UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true
+        };
+        foreach (var arg in new[] { typeof(CliEntry).Assembly.Location, "--root", _root.FullName,
+            "capture", "--target", "127.0.0.1", "--port", "0", "--json" })
+            start.ArgumentList.Add(arg);
+        using var process = Process.Start(start)!;
+        try
+        {
+            using var ready = JsonDocument.Parse((await process.StandardOutput.ReadLineAsync(token))!);
+            Assert.Equal("ready", ready.RootElement.GetProperty("type").GetString());
+            var path = ready.RootElement.GetProperty("path").GetString()!;
+            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(path));
+
+            using var signal = Process.Start("kill", ["-TERM", process.Id.ToString()])!;
+            await signal.WaitForExitAsync(token);
+            Assert.Equal(0, signal.ExitCode);
+            using var stopped = JsonDocument.Parse((await process.StandardOutput.ReadLineAsync(token))!);
+            Assert.Equal("stopped", stopped.RootElement.GetProperty("type").GetString());
+            Assert.Equal("canceled", stopped.RootElement.GetProperty("reason").GetString());
+            Assert.True(stopped.RootElement.GetProperty("complete").GetBoolean());
+            await process.WaitForExitAsync(token);
+            Assert.Equal(0, process.ExitCode);
+            Assert.True(ProxyJournalReader.Read(path).Finalized);
+        }
+        finally
+        {
+            if (!process.HasExited) process.Kill();
+        }
+    }
+
+    [Fact]
     public async Task CancellationFinalizesEvenWhileInputIsBlocked()
     {
         using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(10));

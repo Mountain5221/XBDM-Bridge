@@ -1,5 +1,7 @@
 # Getting started with XBDM Bridge
 
+For Linux x64, start with the [command line](#command-line) and [capture instructions](#capture-from-the-command-line).
+
 ## Practice with a saved recording
 
 Open **Help → Open practice recording**. This saves and opens a small made-up recording without starting a capture. In **Activity & investigations**, select **Read console information** and choose **View source events**. Compare the four requests in that investigation with the startup and goodbye around it. Look at `getmem` and its `01020304` reply, then at `practice_unknown`, which got an error reply. The bytes are made up for learning.
@@ -60,9 +62,20 @@ The library lists the 200 most recently modified recordings in each of the captu
 
 Use the CLI to capture a session, inspect saved recordings, manage file copies and notes, search the command reference and change the storage setting.
 
-In a published folder, run `XbdmBridge.Cli.exe` next to `XbdmBridge.App.exe`. From a source checkout, use `dotnet run --project src/XbdmBridge.Cli -c Release -- <command>`. Run `--help` for every command and option, and `--version` for the version.
+On Windows, in a published folder, run `XbdmBridge.Cli.exe` next to `XbdmBridge.App.exe`. From a source checkout, use `dotnet run --project src/XbdmBridge.Cli -c Release -- <command>`. Run `--help` for every command and option, and `--version` for the version.
 
-In a published folder the CLI uses the same storage as the desktop app, the **Active storage** location in **Settings**, so it sees the same recordings. It reads the app's storage setting from the folder it is in, so keep the two programs together. `recordings` prints the folder in use. To use another folder, pass `--root FOLDER`; `--root .` uses the current folder. From a source checkout, both programs use the default storage unless you changed the app's storage setting; in that case pass the **Active storage** path as `--root`. The examples below use a published folder in PowerShell:
+On Linux x64, extract the entire CLI archive and run `./XbdmBridge.Cli` from the extracted folder. The default root is `$XDG_DATA_HOME/XbdmBridge` or `~/.local/share/XbdmBridge` when unset. Use `storage show .` or `storage set . custom "$HOME/recordings"` from the CLI folder to inspect or change its setting. The setting lives in `storage.local.json` beside the executable. Use `--root FOLDER` to override it for one command.
+
+```sh
+./XbdmBridge.Cli recordings
+./XbdmBridge.Cli practice
+printf 'Paste the practice recording path: '
+IFS= read -r recording
+./XbdmBridge.Cli activity "$recording" --investigation 1
+./XbdmBridge.Cli export-archive "$recording" practice-copy.json
+```
+
+On Windows, in a published folder the CLI uses the same storage as the desktop app, the **Active storage** location in **Settings**, so it sees the same recordings. It reads the app's storage setting from the folder it is in, so keep the two programs together. `recordings` prints the folder in use. To use another folder, pass `--root FOLDER`; `--root .` uses the current folder. From a source checkout, both programs use the default storage unless you changed the app's storage setting; in that case pass the **Active storage** path as `--root`. The examples below use a published folder in PowerShell:
 
 ```powershell
 .\XbdmBridge.Cli.exe recordings
@@ -79,17 +92,23 @@ To practice without a console, run `practice`: it saves the same made-up recordi
 
 ### Capture from the command line
 
-Specify the target each time you start a foreground capture. The example uses a loopback mock listening on port 7310. For a console, supply its private IPv4 address with `--target`. Both `--target-port` and the local `--port` default to 730. Set the local port to 0 to let Windows choose an available port. Use `--connections` to set the limit from 1 to 64 (default 16).
+Specify the target each time you start a foreground capture. The example uses a loopback mock listening on port 7310. For a console, supply its private IPv4 address with `--target`. Both `--target-port` and the local `--port` default to 730. Set the local port to 0 to let the operating system choose an available port. Use `--connections` to set the limit from 1 to 64 (default 16).
 
 ```powershell
 .\XbdmBridge.Cli.exe capture --target 127.0.0.1 --target-port 7310 --port 0 --json
+```
+
+On Linux, run the same capture against the loopback mock.
+
+```sh
+./XbdmBridge.Cli capture --target 127.0.0.1 --target-port 7310 --port 0 --json
 ```
 
 Wait for `ready`, point your tool at its `listener`, then send one line at a time to the same process on standard input. For an agent, keep the input pipe open and read each acknowledgement before moving on. For a terminal, omit `--json` for text output.
 
 1. Enter `begin "Idle baseline"` and wait while the tool is idle. Enter `finish`.
 2. Enter `begin "Read version"`, perform the action in the tool, then enter `finish`.
-3. Enter `stop` and wait for `stopped`. Ctrl+C or closing standard input also stops capture. If an investigation is open, the journal records it as unfinished.
+3. Enter `stop` and wait for `stopped`. Ctrl+C or closing standard input also stops capture. On Linux, SIGTERM requests the same orderly shutdown. If an investigation is open, the journal records it as unfinished.
 
 With `--json`, output is one `xbdmbridge.capture.v1` object per line. The `type` identifies the message.
 

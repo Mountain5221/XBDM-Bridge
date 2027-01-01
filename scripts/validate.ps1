@@ -18,9 +18,10 @@ function Invoke-Checked {
 Push-Location (Join-Path $PSScriptRoot '..')
 try {
     Invoke-Checked dotnet @('--info')
-    Invoke-Checked dotnet @('restore', 'XbdmBridge.slnx')
-    Invoke-Checked dotnet @('build', 'XbdmBridge.slnx', '-c', $Configuration, '--no-restore')
-    Invoke-Checked dotnet @('test', 'XbdmBridge.slnx', '-c', $Configuration, '--no-build', '--no-restore')
+    $target = if ($IsLinux) { 'tests/XbdmBridge.Tests/XbdmBridge.Tests.csproj' } else { 'XbdmBridge.slnx' }
+    Invoke-Checked dotnet @('restore', $target)
+    Invoke-Checked dotnet @('build', $target, '-c', $Configuration, '--no-restore')
+    Invoke-Checked dotnet @('test', $target, '-c', $Configuration, '--no-build', '--no-restore')
     $cli = Join-Path $PWD "src/XbdmBridge.Cli/bin/$Configuration/net10.0/XbdmBridge.Cli.dll"
     $help = & dotnet $cli --help
     if ($LASTEXITCODE -ne 0 -or ($help -join "`n") -notmatch 'capture --target IPV4') {

@@ -8,11 +8,22 @@ public static class CliEntry
 {
     public static int Run(string[] args, TextWriter output, TextWriter error,
         CancellationToken cancellation = default) =>
-        Run(args, output, error, Environment.CurrentDirectory, AppContext.BaseDirectory,
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), cancellation);
+        Run(args, output, error, Environment.CurrentDirectory, AppContext.BaseDirectory, LocalDataFolder(), cancellation);
+
+    private static string LocalDataFolder()
+    {
+        if (!OperatingSystem.IsLinux())
+            return Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+
+        // GetFolderPath can return an empty string before the data directory exists.
+        string? dataHome = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
+        if (dataHome is not null && Path.IsPathFullyQualified(dataHome))
+            return dataHome;
+        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share");
+    }
 
     /// <summary>Run with an explicit current directory, program folder and per-user data folder, so tests never
-    /// touch the owner's data. The program folder supplies the desktop storage choice used when --root is absent.</summary>
+    /// touch the owner's data. The program folder supplies the storage choice used when --root is absent.</summary>
     internal static int Run(string[] args, TextWriter output, TextWriter error, string currentDirectory,
         string appDirectory, string localApplicationData, CancellationToken cancellation = default, TextReader? input = null)
     {
@@ -42,7 +53,7 @@ public static class CliEntry
         }
         try
         {
-            // Without --root, use the folder the desktop app would use from this program's folder.
+            // The CLI shares the storage choice with a desktop app in the same folder.
             if (explicitRoot is not null) paths = new ResearchPaths(explicitRoot);
             else
             {
@@ -53,7 +64,7 @@ public static class CliEntry
         }
         catch (Exception ex) when (ExpectedFailures.IsLocalDataOrUnsupportedPath(ex))
         {
-            error.WriteLine("Cannot use the desktop app's storage setting in " +
+            error.WriteLine("Cannot use the storage setting in " +
                 Path.Combine(appDirectory, ResearchStorage.SettingsName) + ": " + ex.Message);
             error.WriteLine("Fix or remove that file, or pass --root FOLDER.");
             return 1;
@@ -174,8 +185,8 @@ public static class CliEntry
     {
         output.WriteLine("XBDM Bridge - Xbox 360 protocol research");
         output.WriteLine("Live proxy capture and offline recording analysis.");
-        output.WriteLine("Options: --root FOLDER selects the research root. Without it, commands use the desktop app's");
-        output.WriteLine("    storage folder (Settings > Active storage) for a copy of the app in this program's folder.");
+        output.WriteLine("Options: --root FOLDER selects the research root. Without it, commands use storage.local.json");
+        output.WriteLine("    beside the CLI or the per-user default. Run recordings to see the active root.");
         output.WriteLine("    Use --root . for the current folder.");
         output.WriteLine();
         foreach (var command in CliCommands.All)

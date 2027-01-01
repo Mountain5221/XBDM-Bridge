@@ -39,8 +39,8 @@ public sealed class SessionAnnotations(string directory)
         var key = EventNoteKey.From(session.Entries[(int)sequence]);
         var path = GetPath(session.Id);
         cancellation.ThrowIfCancellationRequested();
-        Directory.CreateDirectory(_directory);
-        using var lease = new FileStream(path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        PrivateStorage.CreateDirectory(_directory);
+        using var lease = PrivateStorage.OpenLock(path + ".lock");
         var notes = Read(session.Id, path);
         notes.TryGetValue(key, out var current);
         if (!string.Equals(current, expected, StringComparison.Ordinal))
@@ -57,7 +57,7 @@ public sealed class SessionAnnotations(string directory)
         var created = false;
         try
         {
-            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using (var stream = PrivateStorage.CreateFile(temporary))
             {
                 created = true;
                 JsonSerializer.Serialize(stream, document, Options);

@@ -10,17 +10,20 @@ The journal stores both directions of traffic, including opaque bytes. It may co
 
 | Location | Contents |
 | --- | --- |
-| `captures-local` under the research root | Journals, portable archives and practice recordings |
+| `captures-local` under the research root | Journals and portable archives |
+| `sessions-local` under the research root | CLI practice recordings |
 | `captures-local/retained-downloads` | Saved uploads and downloads, including partial copies and metadata |
 | `data/session-annotations` | Notes associated with recordings |
 | `%LOCALAPPDATA%\XbdmBridge` | Saved capture address, file copy choice and error logs, even when using a custom research root |
 | `storage.local.json` beside the program | Storage choice, which can include a local path |
 
-The default research root is `%LOCALAPPDATA%\XbdmBridge`, including when running from source. Version 1.1.0 and earlier used the checkout when running from source, so older recordings, saved files and notes may still be there. Settings can select portable or custom storage for the next launch. Switching folders leaves existing files in place.
+On Windows the default research root is `%LOCALAPPDATA%\XbdmBridge`, including when running from source. Version 1.1.0 and earlier used the checkout when running from source, so older recordings, saved files and notes may still be there. Settings can select portable or custom storage for the next launch. Switching folders leaves existing files in place.
+
+On Linux the CLI defaults to `$XDG_DATA_HOME/XbdmBridge` or `~/.local/share/XbdmBridge`. Run `recordings` to check the active root. New directories use mode `0700` and new files use `0600` before the umask is applied. This includes staging files and explicit exports. Existing folders and files retain their permissions. Use a private local directory you control.
 
 ## Error reports
 
-Unexpected errors can create local text files in `%LOCALAPPDATA%\XbdmBridge\error-logs`. Each record includes the UTC time, application version, error source, thread information and exception details. Messages and stack traces may reveal addresses, file paths or private data from the operation that failed. The app limits each record to 64 KiB and tries to keep only the newest 20 records.
+The Windows app can create local text files in `%LOCALAPPDATA%\XbdmBridge\error-logs`. Each record includes the UTC time, application version, error source, thread information and exception details. Messages and stack traces may reveal addresses, file paths or private data from the operation that failed. The app limits each record to 64 KiB and tries to keep only the newest 20 records.
 
 Before reporting a bug, review the error text and share only a short, redacted excerpt. Avoid attaching the log or a screenshot of the error dialog.
 

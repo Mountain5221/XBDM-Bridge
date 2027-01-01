@@ -1,10 +1,10 @@
 # XBDM Bridge
 
-Record the traffic between an Xbox 360 tool and a console, then inspect each request and reply offline. The Windows desktop app and CLI forward bytes unchanged and save both directions locally.
+Record the traffic between an Xbox 360 tool and a console, then inspect each request and reply offline. The bridge forwards bytes unchanged and saves both directions locally. Use the desktop app on Windows or the CLI on Windows and Linux x64.
 
 **[Download v1.3.1 for Windows x64](https://github.com/Mountain5221/XBDM-Bridge/releases/download/v1.3.1/XbdmBridge-1.3.1-win-x64.zip)** · [Release notes](https://github.com/Mountain5221/XBDM-Bridge/releases/tag/v1.3.1) · [SHA-256 checksum](https://github.com/Mountain5221/XBDM-Bridge/releases/download/v1.3.1/XbdmBridge-1.3.1-win-x64.zip.sha256)
 
-For 64-bit Windows 10 or 11. The ZIP includes .NET. Verify the checksum and extract the entire folder before opening `XbdmBridge.App.exe`. The executables are unsigned, so Windows may show a warning.
+The desktop app runs on 64-bit Windows 10 or 11. The ZIP includes .NET. Verify the checksum and extract the entire folder before opening `XbdmBridge.App.exe`. The executables are unsigned, so Windows may show a warning.
 
 ![Capture timeline with a local client connected, 18 recorded events, zero gaps and the selected dmversion reply in hex and ASCII](docs/images/capture.png)
 
@@ -47,11 +47,18 @@ The relay forwards traffic even when the command is unknown. Offline analysis pa
 
 ## Build from source
 
-Install Git, PowerShell 7 and the .NET 10 SDK on Windows. From the repository root, validate the solution and start the desktop app.
+Install Git, PowerShell 7 and the .NET 10 SDK. On Windows, validate the solution and start the desktop app from the repository root.
 
 ```powershell
 pwsh -NoProfile -File ./scripts/validate.ps1
 dotnet run --project src/XbdmBridge.App -c Release --no-build
+```
+
+On glibc-based Linux x64, validate the CLI and try a synthetic recording from the repository root.
+
+```sh
+pwsh -NoProfile -File ./scripts/validate.ps1
+dotnet run --project src/XbdmBridge.Cli -c Release --no-build -- practice
 ```
 
 For CLI help, run `dotnet run --project src/XbdmBridge.Cli -c Release --no-build -- --help`. See [transaction queries](docs/GETTING_STARTED.md#search-proxy-transactions) for filtering recorded requests and reading JSON output, and [Development](docs/DEVELOPMENT.md) for testing and self-contained packaging.
