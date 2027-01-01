@@ -19,7 +19,24 @@ On Windows, the individual stages are:
 
 On Windows, run the desktop app with `dotnet run --project src/XbdmBridge.App -c Release --no-build`. The CLI provides foreground capture, offline analysis, recorded comparisons and retained-file extraction. The retired `serve` command exits 1 with a diagnostic; help and version exit 0. The validation script checks these exit codes, help/version output, and representative ignore paths. Restore requires NuGet access. The CLI capture test runs a child process against a loopback mock and verifies its finalized journal. The test suite requires no Xbox SDK/runtime binaries or Xbox.
 
-## Publishing
+## Release packages
+
+For a new release, set the version in `Directory.Build.props` and replace [RELEASE_NOTES.md](RELEASE_NOTES.md) with only the changes since the last release. The first line must read `## What's new in XBDM Bridge <version>` using the project version. The package script checks this heading before building.
+
+After the release changes land on `main`, select **Actions → Build release packages → Run workflow** on that branch. The Windows and Ubuntu jobs run the same validation and package checks as pull requests. Each extracts its archive, runs the CLI and verifies the runtime notices. A successful manual run provides two artifacts, `XbdmBridge-win-x64` and `XbdmBridge-linux-x64`. Each contains the archive, its `.sha256` file and the release notes from the same revision.
+
+Download both artifacts from the same successful run. From an empty folder on Linux, replace `RUN_ID` with the run number from the Actions URL and check the hashes.
+
+```sh
+gh run download RUN_ID
+(cd XbdmBridge-win-x64 && sha256sum -c *.sha256)
+(cd XbdmBridge-linux-x64 && sha256sum -c *.sha256)
+cmp XbdmBridge-win-x64/RELEASE_NOTES.md XbdmBridge-linux-x64/RELEASE_NOTES.md
+```
+
+Publishing is a separate manual step. Use the tested commit for the tag, the four archive and checksum files as release assets and one copy of `RELEASE_NOTES.md` as the release body. Update the README download links once the assets are live.
+
+## Local packaging
 
 Use a serviced .NET 10 SDK for distribution. SDK 10.0.405 targets runtime 10.0.16. Check `dotnet --version` in the checkout before publishing. Updating the shared runtime alone does not refresh self-contained builds.
 

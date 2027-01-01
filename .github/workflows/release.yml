@@ -1,0 +1,10 @@
+name: Build release packages
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  packages:
+    uses: ./.github/workflows/validate.yml
+    with:
+      upload_packages: true
