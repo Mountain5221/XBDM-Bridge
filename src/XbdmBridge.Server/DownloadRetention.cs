@@ -194,11 +194,10 @@ public static class DownloadRetention
     {
         cancellation.ThrowIfCancellationRequested();
         directory = Path.GetFullPath(directory);
-        Directory.CreateDirectory(directory);
+        PrivateStorage.CreateDirectory(directory);
         // Serialize writers in this directory and include orphan staging files in the quota.
         // The local directory must be controlled by the researcher, not an untrusted client.
-        using var storeLock = new FileStream(Path.Combine(directory, ".retention.lock"),
-            FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        using var storeLock = PrivateStorage.OpenLock(Path.Combine(directory, ".retention.lock"));
         long existingBytes = 0;
         int count = 0;
         foreach (string file in Directory.EnumerateFiles(directory))
@@ -214,7 +213,7 @@ public static class DownloadRetention
         bool created = false;
         try
         {
-            using (var stream = new FileStream(staging, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using (var stream = PrivateStorage.CreateFile(staging))
             {
                 created = true;
                 JsonSerializer.Serialize(stream, new Artifact<T>(1, metadata, payload));

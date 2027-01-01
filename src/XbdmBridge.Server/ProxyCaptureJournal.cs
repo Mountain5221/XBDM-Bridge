@@ -44,10 +44,10 @@ internal sealed class ProxyCaptureJournal
 
     private static (string Path, Stream Stream) Create(string directory, SessionId session, bool simulator)
     {
-        Directory.CreateDirectory(directory);
+        PrivateStorage.CreateDirectory(directory);
         string path = System.IO.Path.Combine(directory,
             $"{(simulator ? "simulator" : "proxy")}-{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}-{session.Value:N}.jsonl");
-        return (path, new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read, 65536));
+        return (path, PrivateStorage.CreateFile(path, FileShare.Read, 65536));
     }
 
     public void Append(CaptureEntry entry)

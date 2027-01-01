@@ -1,1 +1,6 @@
-<Project Sdk="Microsoft.NET.Sdk" />
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <InternalsVisibleTo Include="XbdmBridge.Server" />
+    <InternalsVisibleTo Include="XbdmBridge.Cli" />
+  </ItemGroup>
+</Project>

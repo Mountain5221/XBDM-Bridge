@@ -6,7 +6,7 @@ What changed, why, and which acceptance criteria does it cover?
 
 ## Validation
 
-- Tested revision and Windows, PowerShell and SDK versions
+- Tested revision and operating system, PowerShell and SDK versions
 - Commands, test counts and results
 - Skipped checks and limitations
 

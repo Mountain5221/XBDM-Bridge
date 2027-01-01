@@ -59,7 +59,7 @@ public static class SessionArchive
         var created = false;
         try
         {
-            using (var file = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using (var file = PrivateStorage.CreateFile(temporary))
             {
                 created = true;
                 using var writer = new Utf8JsonWriter(file);

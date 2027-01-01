@@ -52,7 +52,7 @@ internal static class CliCommands
     public static IReadOnlyList<CliCommand> All { get; } =
     [
         new("capture", "capture --target IPV4 [--target-port N] [--port N] [--connections N] [--json]",
-            "Start a loopback relay. Send begin NAME, finish or stop on stdin. EOF or Ctrl+C stops capture.",
+            "Start a loopback relay. Send begin NAME, finish or stop on stdin. EOF, Ctrl+C or Linux SIGTERM stops capture.",
             "Cannot capture", CaptureCommand.Run),
         new("recordings", "recordings [--search TEXT] [--json]",
             "List recordings in the research root's captures-local and sessions-local folders.", "Cannot list recordings", Recordings),
@@ -93,7 +93,7 @@ internal static class CliCommands
         new("note", "note ARCHIVE SEQUENCE TEXT",
             "Save a local note on one archive event; empty TEXT clears it.", "Cannot save note", Note),
         new("storage", "storage show APP_FOLDER | storage set APP_FOLDER default|portable|custom [FOLDER]",
-            "Show or change the desktop app's research storage choice for its next start.", "Cannot use storage setting", Storage),
+            "Show or change the research storage choice for a program folder.", "Cannot use storage setting", Storage),
     ];
 
     private static int Recordings(CliContext c, IReadOnlyList<string> args)
@@ -520,7 +520,7 @@ internal static class CliCommands
         CliArguments.Parse(args, 0, 0);
         var sample = PracticeCapture.Create();
         string path = Path.Combine(c.Paths.Sessions, $"practice-v1-{sample.Id}.json");
-        Directory.CreateDirectory(c.Paths.Sessions);
+        PrivateStorage.CreateDirectory(c.Paths.Sessions);
         SessionArchive.SaveNew(path, sample, c.Cancellation);
         c.Line($"Created practice recording {path}");
         c.Line("It holds made-up data for learning. Try activity --investigation 1 to read console information.");
@@ -565,13 +565,13 @@ internal static class CliCommands
         string appFolder = c.FullPath(a.Positional[1]);
         if (action is not ("show" or "set")) throw new CliUsageException("Use storage show or storage set.");
         if (!Directory.Exists(appFolder))
-            throw new DirectoryNotFoundException("Desktop app folder not found: " + appFolder);
+            throw new DirectoryNotFoundException("Program folder not found: " + appFolder);
         if (action == "show")
         {
             if (a.Positional.Count != 2) throw new CliUsageException("storage show takes only APP_FOLDER.");
             var saved = ResearchStorage.ReadChoice(appFolder);
             c.Line($"Saved choice: {ModeName(saved)}");
-            c.Line($"Research root at next desktop start: {ResearchStorage.Resolve(appFolder, c.LocalApplicationData, saved).Root}");
+            c.Line($"Research root at next start: {ResearchStorage.Resolve(appFolder, c.LocalApplicationData, saved).Root}");
             return 0;
         }
         if (a.Positional.Count < 3) throw new CliUsageException("Choose default, portable or custom.");
@@ -584,7 +584,7 @@ internal static class CliCommands
         };
         var next = ResearchStorage.Resolve(appFolder, c.LocalApplicationData, choice);
         ResearchStorage.SaveChoice(appFolder, c.LocalApplicationData, choice);
-        c.Line($"Saved {ModeName(choice)}. Research root at next desktop start: {next.Root}");
+        c.Line($"Saved {ModeName(choice)}. Research root at next start: {next.Root}");
         c.Line("Restart XBDM Bridge to use this location.");
         return 0;
     }
@@ -630,8 +630,9 @@ internal static class CliCommands
     private static string LocalDestination(CliContext c, string requested, string extension)
     {
         string destination = c.FullPath(requested);
-        if (Path.GetPathRoot(destination) is not { Length: 3 } || !destination.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
-            throw new ArgumentException($"Choose a new local drive filename ending in {extension}.");
+        if ((OperatingSystem.IsWindows() && Path.GetPathRoot(destination) is not { Length: 3 }) ||
+            !destination.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException($"Choose a new local filename ending in {extension}.");
         return destination;
     }
 

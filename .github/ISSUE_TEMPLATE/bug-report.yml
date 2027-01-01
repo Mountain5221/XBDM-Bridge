@@ -9,7 +9,7 @@ body:
     id: version
     attributes:
       label: Environment
-      description: Give the Bridge version and Windows build.
+      description: Give the Bridge version and Windows build or Linux distribution and version.
     validations:
       required: true
   - type: textarea

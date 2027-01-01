@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest]
+        os: [windows-latest, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -30,3 +30,19 @@ jobs:
       - name: Build, test and smoke checks
         shell: pwsh
         run: ./scripts/validate.ps1
+      - name: Verify the Linux x64 CLI package
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          pwsh -NoProfile -File ./scripts/publish.ps1 -Runtime linux-x64 -Output "$RUNNER_TEMP/cli"
+          mkdir "$RUNNER_TEMP/extracted"
+          tar -xzf "$RUNNER_TEMP/cli.tar.gz" -C "$RUNNER_TEMP/extracted"
+          cd "$RUNNER_TEMP/extracted/cli"
+          test -x XbdmBridge.Cli
+          test ! -e XbdmBridge.App.dll
+          test -s licenses/Microsoft.NETCore.App/LICENSE.TXT
+          test -s licenses/Microsoft.NETCore.App/THIRD-PARTY-NOTICES.TXT
+          ./XbdmBridge.Cli --help
+          export XDG_DATA_HOME="$RUNNER_TEMP/practice"
+          ./XbdmBridge.Cli practice
+          test -d "$XDG_DATA_HOME/XbdmBridge/sessions-local"

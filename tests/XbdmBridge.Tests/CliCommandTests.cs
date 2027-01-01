@@ -538,6 +538,35 @@ public sealed class CliCommandTests : IDisposable
     }
 
     [Fact]
+    public void LinuxCreatesPrivateDataAndExportsUnderANewRoot()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+
+        string folder = Path.Combine(Root, "private");
+        Assert.Equal(0, Run("storage", "set", AppFolder, "custom", folder).Code);
+        Assert.Equal(0, Run("practice").Code);
+        string archive = Assert.Single(Directory.GetFiles(Path.Combine(folder, "sessions-local")));
+        Assert.Equal(0, Run("note", archive, "0", "Synthetic note").Code);
+        Assert.Equal(0, Run("export-archive", archive, "copy.json").Code);
+        var journal = DownloadJournal();
+        Assert.Equal(0, Run("retain-all", journal).Code);
+        var row = Assert.Single(RetainedFileCatalog.Browse(Path.Combine(folder, "captures-local", "retained-downloads")).Rows);
+        Assert.Equal(0, Run("export-retained", row.ArtifactId.ToString("N"), "copy.bin", "--confirm-private").Code);
+        Assert.Equal(0, Run("analyze", journal, "--coverage", "coverage.json").Code);
+
+        const UnixFileMode fileMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        const UnixFileMode directoryMode = fileMode | UnixFileMode.UserExecute;
+        Assert.Equal(directoryMode, File.GetUnixFileMode(folder));
+        foreach (string directory in Directory.EnumerateDirectories(folder, "*", SearchOption.AllDirectories))
+            Assert.Equal(directoryMode, File.GetUnixFileMode(directory));
+        foreach (string file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+            Assert.Equal(fileMode, File.GetUnixFileMode(file));
+        Assert.Equal(fileMode, File.GetUnixFileMode(Path.Combine(AppFolder, ResearchStorage.SettingsName)));
+        foreach (string file in new[] { "copy.json", "copy.bin", "coverage.json" })
+            Assert.Equal(fileMode, File.GetUnixFileMode(Path.Combine(Root, file)));
+    }
+
+    [Fact]
     public void StorageShowsAndSavesTheDesktopChoice()
     {
         string app = Directory.CreateDirectory(Path.Combine(Root, "app")).FullName;
