@@ -6,6 +6,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      upload_packages:
+        type: boolean
+        default: false
 permissions:
   contents: read
 # A newer push to the same pull request replaces the run in progress. A run in progress on main is left to finish.
@@ -14,10 +19,16 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   validate:
+    # Keep the Windows check name stable for the main branch ruleset.
+    name: validate (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-24.04]
+        include:
+          - os: windows-latest
+            runtime: win-x64
+          - os: ubuntu-24.04
+            runtime: linux-x64
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -30,19 +41,14 @@ jobs:
       - name: Build, test and smoke checks
         shell: pwsh
         run: ./scripts/validate.ps1
-      - name: Verify the Linux x64 CLI package
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          pwsh -NoProfile -File ./scripts/publish.ps1 -Runtime linux-x64 -Output "$RUNNER_TEMP/cli"
-          mkdir "$RUNNER_TEMP/extracted"
-          tar -xzf "$RUNNER_TEMP/cli.tar.gz" -C "$RUNNER_TEMP/extracted"
-          cd "$RUNNER_TEMP/extracted/cli"
-          test -x XbdmBridge.Cli
-          test ! -e XbdmBridge.App.dll
-          test -s licenses/Microsoft.NETCore.App/LICENSE.TXT
-          test -s licenses/Microsoft.NETCore.App/THIRD-PARTY-NOTICES.TXT
-          ./XbdmBridge.Cli --help
-          export XDG_DATA_HOME="$RUNNER_TEMP/practice"
-          ./XbdmBridge.Cli practice
-          test -d "$XDG_DATA_HOME/XbdmBridge/sessions-local"
+      - name: Build and verify the release package
+        shell: pwsh
+        run: ./scripts/package-release.ps1 -Runtime ${{ matrix.runtime }} -Output "$env:RUNNER_TEMP/release"
+      - name: Upload package, checksum and release notes
+        if: github.event_name == 'workflow_dispatch' && inputs.upload_packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: XbdmBridge-${{ matrix.runtime }}
+          path: ${{ runner.temp }}/release/
+          if-no-files-found: error
+          compression-level: 0

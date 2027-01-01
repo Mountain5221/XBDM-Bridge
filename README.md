@@ -2,7 +2,9 @@
 
 Record the traffic between an Xbox 360 tool and a console, then inspect each request and reply offline. The bridge forwards bytes unchanged and saves both directions locally. Use the desktop app on Windows or the CLI on Windows and Linux x64.
 
-**[Download v1.3.1 for Windows x64](https://github.com/Mountain5221/XBDM-Bridge/releases/download/v1.3.1/XbdmBridge-1.3.1-win-x64.zip)** · [Release notes](https://github.com/Mountain5221/XBDM-Bridge/releases/tag/v1.3.1) · [SHA-256 checksum](https://github.com/Mountain5221/XBDM-Bridge/releases/download/v1.3.1/XbdmBridge-1.3.1-win-x64.zip.sha256)
+**[Download v1.3.1 for Windows x64](https://github.com/Mountain5221/XBDM-Bridge/releases/download/v1.3.1/XbdmBridge-1.3.1-win-x64.zip)** · [v1.3.1 release notes](https://github.com/Mountain5221/XBDM-Bridge/releases/tag/v1.3.1) · [SHA-256 checksum](https://github.com/Mountain5221/XBDM-Bridge/releases/download/v1.3.1/XbdmBridge-1.3.1-win-x64.zip.sha256)
+
+The [v1.4.0 release notes](docs/RELEASE_NOTES.md) cover Linux x64 CLI support. You can [build the CLI from source](#build-from-source).
 
 The desktop app runs on 64-bit Windows 10 or 11. The ZIP includes .NET. Verify the checksum and extract the entire folder before opening `XbdmBridge.App.exe`. The executables are unsigned, so Windows may show a warning.
 
